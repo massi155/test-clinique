@@ -191,3 +191,5 @@ header.top .staff{min-height:40px;font-size:14px}
   .tile .ti{width:46px;height:46px}.tile b{flex:1 1 150px;font-size:19px}.tile span{flex:1 1 100%}
   .acts{justify-content:stretch}
 }
+.appt .x.mv{color:var(--blue)}
+.sheet-box .dpills{margin:0}

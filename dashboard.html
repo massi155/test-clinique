@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clinique Lumen – Dashboard & agents IA</title>
+<title>Clinique Lumen – Espace médecins</title>
 <meta name="claude:search" content="Site de démonstration d'une clinique médicale : prise de rendez-vous selon le planning des médecins, visio à la demande et messagerie patient-médecin. Un dashboard en style glassmorphism montre des agents IA qui organisent les rendez-vous. Comparable à une plateforme de réservation médicale en ligne.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,7 +15,11 @@
 <div class="shell">
   <nav class="glass side-nav" aria-label="Sections">
     <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#fff" fill-opacity=".9"/><path d="M15 8v14M8 15h14" stroke="#1f5eff" stroke-width="3.2" stroke-linecap="round"/></svg>Lumen · Clinique</div>
-    <a class="on" href="#journee">Ma journée</a><a href="#visio">Visio à la demande <span class="badge" id="navQ"></span></a><a href="#planning">Planning de la clinique</a><a href="#agents">Assistants IA</a><a href="#online">RDV pris en ligne</a><a href="index.html">Voir le site patient</a>
+    <button type="button" class="tab on" data-tab="journee">Ma journée</button>
+    <button type="button" class="tab" data-tab="edt">Mon emploi du temps</button>
+    <button type="button" class="tab" data-tab="visio">Visio à la demande <span class="badge" id="navQ"></span></button>
+    <button type="button" class="tab" data-tab="clinique">Clinique &amp; assistants</button>
+    <a href="index.html">Voir le site patient</a>
     <div class="note"><strong id="nbActive">4 assistants actifs</strong><br>Ils proposent, l'équipe valide. Chaque assistant peut être mis en pause.</div>
   </nav>
   <main class="content" id="top">
@@ -24,34 +28,57 @@
       <div class="who-am-i"><label for="me">Je suis</label><select id="me"></select></div>
     </header>
 
-    <section id="journee" class="day2">
-      <div class="glass pad nextp" id="nextp"></div>
-      <div class="glass pad"><div class="sh"><h2 id="dayTitle">Mes patients</h2><span id="dayCount"></span></div><div id="dayList" class="dlist"></div></div>
-    </section>
-
-    <div class="two">
-      <section class="glass pad" id="visio"><div class="sh"><h2>Visio à la demande</h2><span>Patients qui attendent maintenant</span></div><div id="queue"></div>
-        <button class="glass gbtn small" type="button" id="newReq">+ Simuler une nouvelle demande</button></section>
-      <section class="glass pad"><div class="sh"><h2>Ce que font les assistants</h2><span class="live"><i></i>en direct</span></div><div id="log" class="log"></div></section>
+    <div class="view" data-view="journee">
+      <button type="button" class="glass alert" id="visioAlert" data-tab="visio" hidden></button>
+      <section class="day2">
+        <div class="glass pad nextp" id="nextp"></div>
+        <div class="glass pad"><div class="sh"><h2 id="dayTitle">Mes patients</h2><span id="dayCount"></span></div><div id="dayList" class="dlist"></div></div>
+      </section>
     </div>
 
-    <section class="kpis" id="kpis"></section>
+    <div class="view" data-view="edt" hidden>
+      <section class="glass pad">
+        <div class="sh"><h2>Cette semaine</h2><span id="edtWho"></span></div>
+        <p class="expl">Touchez un créneau pour ajouter un patient, le bloquer, déplacer ou annuler un rendez-vous. Les patients voient le changement tout de suite.</p>
+        <div class="edt-doc" id="edtDocWrap" hidden><label for="edtDoc">Médecin</label><select id="edtDoc"></select></div>
+        <div class="days" id="edtDays"></div>
+        <div class="edt-bar"><span id="edtSum"></span><button type="button" class="qb ghost" id="dayOff"></button></div>
+        <div class="legend"><span><i style="background:#3d7bff"></i>Patient au cabinet</span><span><i style="background:#14b89f"></i>Patient en visio</span><span><i class="ring"></i>Pris en ligne</span><span><i class="hatch"></i>Bloqué</span><span><i style="background:rgba(255,255,255,.12)"></i>Libre</span></div>
+        <div class="orph" id="edtOrph" hidden></div>
+        <div class="sgrid" id="edtSlots"></div>
+      </section>
+      <section class="glass pad">
+        <div class="sh"><h2>Mes horaires habituels</h2><span>S'appliquent à toutes les semaines</span></div>
+        <div class="hrs" id="hrs"></div>
+        <div class="hrs-foot"><label>Durée d'une consultation <select id="slotLen"><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 h</option></select></label>
+          <span class="grow"></span><button type="button" class="qb ghost" id="hrsReset">Horaires par défaut</button><button type="button" class="qb" id="hrsSave">Enregistrer les horaires</button></div>
+      </section>
+    </div>
 
-    <section class="glass pad" id="planning">
-      <div class="sh"><h2>Planning de la clinique</h2>
-        <button class="wbtn" type="button" id="optimize">Remplir les créneaux libres</button>
+    <div class="view" data-view="visio" hidden>
+      <div class="two">
+        <section class="glass pad"><div class="sh"><h2>Patients qui attendent</h2><span>Visio sans rendez-vous</span></div><div id="queue"></div>
+          <button class="glass gbtn small" type="button" id="newReq">+ Simuler une nouvelle demande</button></section>
+        <section class="glass pad"><div class="sh"><h2>Ce que font les assistants</h2><span class="live"><i></i>en direct</span></div><div id="log" class="log"></div></section>
       </div>
-      <p class="expl">Vue du secrétariat. Le bouton demande à l'assistant Planification de proposer les créneaux libres aux patients en liste d'attente.</p>
-      <div class="legend"><span><i style="background:#3d7bff"></i>Au cabinet</span><span><i style="background:#14b89f"></i>En visio</span><span><i class="ring"></i>Pris en ligne</span><span><i style="background:rgba(255,255,255,.08)"></i>Libre</span></div>
-      <div class="days" id="days"></div>
-      <div class="scroll"><div class="plan" id="plan"></div></div>
-    </section>
+    </div>
 
-    <section id="agents"><div class="sh"><h2>Assistants IA</h2><span>Chacun peut être mis en pause d'un clic</span></div><div class="agents" id="agentList"></div></section>
-    <section class="glass pad" id="online"><div class="sh"><h2>Rendez-vous pris en ligne</h2><span>Depuis le site patient</span></div><div id="booked"></div></section>
+    <div class="view" data-view="clinique" hidden>
+      <section class="kpis" id="kpis"></section>
+      <section class="glass pad" id="planning">
+        <div class="sh"><h2>Planning de toute la clinique</h2><button class="wbtn" type="button" id="optimize">Remplir les créneaux libres</button></div>
+        <p class="expl">Vue du secrétariat. Touchez un créneau pour le modifier. Le bouton propose les créneaux libres aux patients en liste d'attente.</p>
+        <div class="legend"><span><i style="background:#3d7bff"></i>Au cabinet</span><span><i style="background:#14b89f"></i>En visio</span><span><i class="ring"></i>Pris en ligne</span><span><i class="hatch"></i>Bloqué</span><span><i style="background:rgba(255,255,255,.08)"></i>Libre</span></div>
+        <div class="days" id="days"></div>
+        <div class="scroll"><div class="plan" id="plan"></div></div>
+      </section>
+      <section class="glass pad" id="online"><div class="sh"><h2>Rendez-vous pris en ligne</h2><span>Depuis le site patient</span></div><div id="booked"></div></section>
+      <section id="agents"><div class="sh"><h2>Assistants IA</h2><span>Chacun peut être mis en pause d'un clic</span></div><div class="agents" id="agentList"></div></section>
+    </div>
     <p class="foot">Site de démonstration · données fictives · les assistants IA sont simulés dans le navigateur. <button type="button" id="reset">Réinitialiser la démo</button></p>
   </main>
 </div>
+<div class="gmodal" id="gm" hidden><div class="gm-bg" data-gclose="1"></div><div class="glass gm-box" role="dialog" aria-modal="true" aria-labelledby="gmTitle" id="gmBox"></div></div>
 <script src="js/data.js"></script>
 <script src="js/dashboard.js"></script>
 </body>

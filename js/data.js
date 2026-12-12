@@ -74,23 +74,33 @@ function nextDays(n = 5) {
   return out;
 }
 
+/* Emploi du temps : horaires par défaut, modifiables à la main depuis l'espace médecin. */
+const hoursOf = (s, doc) => (s.hours && s.hours[doc.id]) || doc.hours;
+const slotOf = (s, doc) => (s.slotLen && s.slotLen[doc.id]) || doc.slot;
+const slotKey = (docId, k, t) => docId + '|' + k + '|' + t;
+const isOff = (s, docId, k) => !!(s.off && s.off[docId + '|' + k]);
+
 /* Tous les créneaux d'un médecin un jour donné, avec leur état. */
 function daySlots(s, doc, date) {
-  const k = dayKey(date); const ranges = doc.hours[date.getDay()] || [];
+  const k = dayKey(date); if (isOff(s, doc.id, k)) return [];
+  const ranges = hoursOf(s, doc)[date.getDay()] || []; const len = slotOf(s, doc) / 60;
   const isToday = k === dayKey(new Date()); const nowH = new Date().getHours() + new Date().getMinutes() / 60;
+  const ov = s.slotOv || {};
   const out = [];
   for (const [a, b] of ranges) {
-    for (let h = a; h + doc.slot / 60 <= b + 1e-6; h += doc.slot / 60) {
+    for (let h = a; h + len <= b + 1e-6; h += len) {
       const t = hm(h);
       const appt = s.appointments.find((x) => x.doc === doc.id && x.day === k && x.time === t && x.status !== 'cancelled');
       const r = seeded(doc.id + k + t);
-      const taken = !appt && r < 55;
-      out.push({ t, h, end: h + doc.slot / 60, appt, taken, mode: appt ? appt.mode : (doc.visio && r % 4 === 0 ? 'visio' : 'cabinet'), past: isToday && h < nowH });
+      const o = ov[slotKey(doc.id, k, t)];
+      const blocked = !appt && o === 'block';
+      const taken = !appt && !blocked && o !== 'free' && r < 55;
+      out.push({ t, h, end: h + len, appt, taken, blocked, mode: appt ? appt.mode : (doc.visio && r % 4 === 0 ? 'visio' : 'cabinet'), past: isToday && h < nowH });
     }
   }
   return out;
 }
-function freeSlots(s, doc, date) { return daySlots(s, doc, date).filter((x) => !x.appt && !x.taken && !x.past); }
+function freeSlots(s, doc, date) { return daySlots(s, doc, date).filter((x) => !x.appt && !x.taken && !x.blocked && !x.past); }
 
 /* Médecin disponible maintenant pour une visio (le premier libre parmi ceux qui consultent en visio). */
 function doctorFreeNow(s, exclude = []) {

@@ -73,6 +73,7 @@
     $('nextCard').innerHTML = `<div class="nextc"><div class="avatar" style="background:${d.bg};color:${d.fg}">${d.ini}</div>
       <div class="nx"><span>Votre prochain rendez-vous</span><b>${longDay(a.day)} à ${a.time}</b><em>${d.name} · ${place(a, d)}</em></div>
       ${a.mode === 'visio' ? `<a class="btn teal" href="visio.html?rdv=${a.id}">Rejoindre la visio</a>` : ''}
+      <button type="button" class="btn ghost" data-move="${a.id}">Déplacer</button>
       <button type="button" class="btn ghost" data-cancel="${a.id}">Annuler</button></div>`;
   }
 
@@ -83,7 +84,7 @@
       const d = docById(a.doc); const dt = new Date(a.day + 'T12:00');
       return `<div class="appt"><div class="cal">${dt.getDate()}<small>${MONTHS[dt.getMonth()].toUpperCase()}</small></div>
         <div class="info"><strong>${a.time} · ${d.name}</strong><br>${place(a, d)}</div>
-        <div class="aa">${a.mode === 'visio' ? `<a class="btn teal sm" href="visio.html?rdv=${a.id}">Rejoindre</a>` : ''}<button class="x" type="button" data-cancel="${a.id}">Annuler</button></div></div>`;
+        <div class="aa">${a.mode === 'visio' ? `<a class="btn teal sm" href="visio.html?rdv=${a.id}">Rejoindre</a>` : ''}<button class="x mv" type="button" data-move="${a.id}">Déplacer</button><button class="x" type="button" data-cancel="${a.id}">Annuler</button></div></div>`;
     }).join('');
   }
 
@@ -117,9 +118,18 @@
         <label class="field">Motif (facultatif)<input id="motif" type="text" placeholder="Ex. : contrôle annuel" value="${esc(s.motif || '')}"></label>
         <button class="btn primary big" type="button" id="confirm">Confirmer le rendez-vous</button>
         <button class="btn link" type="button" data-close="1">Retour</button>`;
+    } else if (s.kind === 'move') {
+      const a = S.appointments.find((x) => x.id === s.id); const d = docById(a.doc);
+      const pills = days.map((day) => { const k = dayKey(day); const n = freeSlots(S, d, day).length; return `<button type="button" class="dpill ${k === s.day ? 'on' : ''}" data-mday="${k}" ${n ? '' : 'disabled'}><b>${DAYS[day.getDay()]} ${day.getDate()}</b><span>${n ? n + ' libres' : 'complet'}</span></button>`; }).join('');
+      const slots = freeSlots(S, d, new Date(s.day + 'T12:00'));
+      box.innerHTML = `<h2 id="sheetTitle">Déplacer votre rendez-vous</h2>
+        <p class="hint">Actuellement : <b>${longDay(a.day)} à ${a.time}</b> avec ${d.name}. Choisissez un nouvel horaire :</p>
+        <div class="dpills">${pills}</div>
+        <div class="slots">${slots.map((x) => `<button type="button" class="slot" data-mtime="${x.t}">${x.t}</button>`).join('') || '<span class="hint">Plus de créneau ce jour-là.</span>'}</div>
+        <button class="btn link" type="button" data-close="1">Garder l'horaire actuel</button>`;
     } else if (s.kind === 'done') {
       const a = s.appt; const d = docById(a.doc);
-      box.innerHTML = `<div class="okbig">${ICON_OK}</div><h2 id="sheetTitle" class="center">C'est réservé&nbsp;!</h2>
+      box.innerHTML = `<div class="okbig">${ICON_OK}</div><h2 id="sheetTitle" class="center">${s.moved ? 'C\'est déplacé' : 'C\'est réservé'}&nbsp;!</h2>
         <p class="center">${d.name}<br><b>${longDay(a.day)} à ${a.time}</b><br>${place(a, d)}</p>
         <p class="center hint">Vous recevrez un SMS de rappel la veille. Le rendez-vous apparaît déjà dans l'agenda du médecin.</p>
         <a class="btn primary big" href="#suivi" data-close="1">Voir mes rendez-vous</a>
@@ -163,6 +173,19 @@
       save(S); ui.sheet = { kind: 'done', appt: a }; ui.pick = {}; all(); renderSheet();
     }
     else if (t.dataset.cancel) openSheet({ kind: 'cancel', id: t.dataset.cancel });
+    else if (t.dataset.move) {
+      const a = S.appointments.find((x) => x.id === t.dataset.move); const d = docById(a.doc);
+      const day = days.find((x) => freeSlots(S, d, x).length) || days[0];
+      openSheet({ kind: 'move', id: a.id, day: dayKey(day) });
+    }
+    else if (t.dataset.mday) { ui.sheet.day = t.dataset.mday; renderSheet(); }
+    else if (t.dataset.mtime) {
+      S = load(); const a = S.appointments.find((x) => x.id === ui.sheet.id); const d = docById(a.doc);
+      const from = fmtDay(a.day) + ' ' + a.time; a.day = ui.sheet.day; a.time = t.dataset.mtime;
+      addLog(S, 'Planification', `${PATIENT.name} a déplacé son RDV avec ${d.short} : ${from} → ${fmtDay(a.day)} ${a.time}.`);
+      addLog(S, 'Rappels', `Rappel SMS mis à jour pour ${PATIENT.name}.`);
+      save(S); ui.sheet = { kind: 'done', appt: a, moved: true }; all(); renderSheet();
+    }
     else if (t.id === 'doCancel') {
       S = load(); const a = S.appointments.find((x) => x.id === ui.sheet.id); closeSheet(); if (!a) return;
       a.status = 'cancelled';
