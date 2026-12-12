@@ -1,7 +1,7 @@
 {
   let S = load();
   const days = nextDays(5);
-  const ui = { need: 'all', mode: 'any', pick: {}, sheet: null, typing: false };
+  const ui = { need: 'all', mode: 'any', pick: {}, sheet: null, typing: false, since: '' };
   const $ = (id) => document.getElementById(id);
 
   const NEEDS = [
@@ -13,7 +13,8 @@
     { id: 'an', label: 'Suivi gynécologique', sub: 'Gynécologue' }
   ];
   const MODES = [['any', 'Peu importe'], ['cabinet', 'Au cabinet'], ['visio', 'En visio']];
-  const QUICK = ['Fièvre', 'Mal de gorge', 'Mon enfant est malade', "Renouvellement d'ordonnance", 'Problème de peau'];
+  const QUICK = ['Fièvre', 'Toux', 'Mal de gorge', 'Mon enfant est malade', 'Problème de peau', "Renouvellement d'ordonnance"];
+  const SINCE = ["Aujourd'hui", '2 à 7 jours', "Plus d'une semaine"];
   const MSG_QUICK = ["J'ai besoin d'une ordonnance", 'Je voudrais un rendez-vous', 'Merci docteur'];
 
   const longDay = (k) => { const s = fmtDay(k); return s[0].toUpperCase() + s.slice(1); };
@@ -28,6 +29,8 @@
 
   $('range').textContent = 'Disponibilités du ' + fmtDay(dayKey(days[0])) + ' au ' + fmtDay(dayKey(days[4])) + ', selon le planning de chaque médecin.';
   $('quick').innerHTML = QUICK.map((q) => `<button type="button" data-quick="${esc(q)}">${esc(q)}</button>`).join('');
+  function renderSince() { $('since').innerHTML = SINCE.map((x) => `<button type="button" data-since="${esc(x)}" class="${ui.since === x ? 'on' : ''}" aria-pressed="${ui.since === x}">${esc(x)}</button>`).join(''); }
+  renderSince();
   $('msgQuick').innerHTML = MSG_QUICK.map((q) => `<button type="button" data-msgq="${esc(q)}">${esc(q)}</button>`).join('');
 
   function renderNeeds() {
@@ -67,7 +70,9 @@
   function renderNext() {
     const a = mine()[0];
     const n = mine().length;
-    $('tileSuivi').textContent = n ? n + ' rendez-vous à venir · messages' : 'Suivi, ordonnances, questions au médecin';
+    const un = S.messages.filter((m) => m.unread).length;
+    $('tileSuivi').textContent = un ? un + ' nouveau' + (un > 1 ? 'x messages' : ' message') + ' du médecin' : n ? n + ' rendez-vous à venir · messages' : 'Suivi, ordonnances, questions au médecin';
+    document.querySelector('.tile[href="#suivi"]').classList.toggle('has-new', !!un);
     if (!a) { $('nextCard').innerHTML = ''; return; }
     const d = docById(a.doc);
     $('nextCard').innerHTML = `<div class="nextc"><div class="avatar" style="background:${d.bg};color:${d.fg}">${d.ini}</div>
@@ -89,7 +94,7 @@
   }
 
   function renderMsgs() {
-    $('msgs').innerHTML = S.messages.map((m) => `<div class="bub ${m.from}"><div>${esc(m.text)}</div>${m.file ? `<span class="file">📄 ${esc(m.file)}</span>` : ''}<time>${m.t}</time></div>`).join('') + (ui.typing ? '<div class="typing">Dr Benali est en train d\'écrire…</div>' : '');
+    $('msgs').innerHTML = S.messages.map((m) => `<div class="bub ${m.from} ${m.unread ? 'unread' : ''}">${m.from === 'doc' ? `<strong class="who">${esc(docById(m.doc || 'sb').name)}</strong>` : ''}${m.re ? `<em class="re">En réponse à vos symptômes : « ${esc(m.re)} »</em>` : ''}<div>${esc(m.text)}</div>${m.file ? `<span class="file">📄 ${esc(m.file)}</span>` : ''}${m.visio ? `<a class="btn teal sm vlink" href="visio.html?q=${esc(m.visio)}">Rejoindre la visio</a>` : ''}<time>${m.t}</time></div>`).join('') + (ui.typing ? '<div class="typing">Dr Benali est en train d\'écrire…</div>' : '');
     $('msgs').scrollTop = 1e6;
   }
 
@@ -98,7 +103,7 @@
     const on = DOCTORS.filter((d) => d.visio && !busy.has(d.id)).length;
     const wait = Math.max(2, S.queue.filter((q) => q.status === 'waiting').length * 2);
     const txt = `${on} médecin${on > 1 ? 's' : ''} disponible${on > 1 ? 's' : ''} · environ ${wait} min d'attente`;
-    $('wait').textContent = txt; $('tileWait').textContent = 'En visio, sans rendez-vous · ~' + wait + ' min';
+    $('wait').textContent = txt; $('visioWait').textContent = 'Pour plus de détails · environ ' + wait + ' min d\'attente';
   }
 
   /* ---------- Fenêtre de confirmation (bas d'écran sur mobile) ---------- */
@@ -192,22 +197,44 @@
       addLog(S, 'Planification', `Annulation : ${docById(a.doc).short} ${fmtDay(a.day)} ${a.time}. Créneau proposé à la liste d'attente.`);
       save(S); all(); toast('Rendez-vous annulé');
     }
-    else if (t.dataset.quick) { const r = $('reason'); r.value = t.dataset.quick; r.focus(); }
+    else if (t.dataset.quick) { const r = $('reason'); r.value = r.value.trim() ? r.value.trim().replace(/[.,;]?$/, ', ') + t.dataset.quick.toLowerCase() : t.dataset.quick; r.focus(); $('odErr').hidden = true; }
+    else if (t.dataset.since) { ui.since = ui.since === t.dataset.since ? '' : t.dataset.since; renderSince(); }
+    else if (t.id === 'sendSym') sendSymptoms();
+    else if (t.id === 'goVisio' || t.id === 'goVisio2') startVisio();
+    else if (t.id === 'careAgain') { $('careDone').hidden = true; $('careForm').hidden = false; $('reason').focus(); }
     else if (t.dataset.msgq) { $('msg').value = t.dataset.msgq; $('send').requestSubmit(); }
     else if (t.id === 'reset') reset();
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet) closeSheet(); });
+  /* Les nouveaux messages du médecin sont marqués « lus » quand le patient ouvre ses messages. */
+  function markRead() { S = load(); if (!S.messages.some((m) => m.unread)) return; setTimeout(() => { S = load(); S.messages.forEach((m) => { delete m.unread; }); save(S); all(); }, 2500); }
+  document.addEventListener('click', (e) => { const a = e.target.closest('a[href="#suivi"], a[href="#suivi-msg"]'); if (a) markRead(); });
 
-  $('ondemand').addEventListener('submit', (e) => {
-    e.preventDefault();
+  /* ---------- Un souci de santé : message de symptômes OU visio ---------- */
+  function motif() { const v = $('reason').value.trim(); return v ? v + (ui.since ? ' (depuis : ' + ui.since.toLowerCase() + ')' : '') : ''; }
+  function startVisio() {
     S = load();
-    const reason = $('reason').value.trim() || 'Consultation rapide';
+    const reason = motif() || 'Consultation rapide';
     const q = { id: 'q' + Date.now().toString(36), name: PATIENT.name, reason, since: Date.now(), status: 'waiting', me: true };
     S.queue.push(q);
     addLog(S, 'Accueil', `Demande de visio de ${PATIENT.name} : « ${reason} ».`);
     save(S);
     location.href = 'visio.html?q=' + q.id;
-  });
+  }
+  function sendSymptoms() {
+    const text = $('reason').value.trim();
+    if (!text) { $('odErr').hidden = false; $('reason').focus(); return; }
+    S = load();
+    const t = triage(text);
+    S.symptoms.unshift({ id: 's' + Date.now().toString(36), name: PATIENT.name, text, since: ui.since, at: Date.now(), status: 'new', me: true });
+    S.stats.acc++;
+    addLog(S, 'Accueil', `Symptômes reçus par message de ${PATIENT.name} : priorité ${t.prio.toLowerCase()}. ${t.note}`);
+    save(S);
+    $('reason').value = ''; ui.since = ''; renderSince(); $('odErr').hidden = true;
+    $('careForm').hidden = true; $('careDone').hidden = false; $('careDone').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  $('ondemand').addEventListener('submit', (e) => { e.preventDefault(); sendSymptoms(); });
+  $('reason').addEventListener('input', () => { $('odErr').hidden = true; });
 
   $('send').addEventListener('submit', (e) => {
     e.preventDefault(); const v = $('msg').value.trim(); if (!v) return;
@@ -224,6 +251,7 @@
   });
 
   window.addEventListener('storage', all);
+  if (location.hash === '#suivi' || location.hash === '#suivi-msg') markRead();
   setInterval(renderOnline, 5000);
   all();
 }

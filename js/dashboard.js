@@ -85,8 +85,9 @@
     $('today').textContent = DAYS_LONG[d.getDay()][0].toUpperCase() + DAYS_LONG[d.getDay()].slice(1) + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' · ' + nowTime();
     const who = ME === 'acc' ? 'Bonjour l\'équipe d\'accueil' : 'Bonjour ' + docById(ME).name;
     const mineLeft = visits().filter((x) => x.st !== 'done').length;
-    $('headline').textContent = `${who} : ${mineLeft} patient${mineLeft > 1 ? 's' : ''} à voir, ${waiting} demande${waiting > 1 ? 's' : ''} de visio en attente.`;
-    $('navQ').textContent = waiting || '';
+    const nsym = S.symptoms.filter((x) => x.status === 'new').length;
+    $('headline').textContent = `${who} : ${mineLeft} patient${mineLeft > 1 ? 's' : ''} à voir, ${waiting + nsym} demande${waiting + nsym > 1 ? 's' : ''} de patients en attente.`;
+    $('navQ').textContent = (waiting + S.symptoms.filter((x) => x.status === 'new').length) || '';
     const incall = S.queue.filter((q) => q.status === 'incall').length;
     const avg = waiting ? Math.round(S.queue.filter((q) => q.status === 'waiting').reduce((a, q) => a + (Date.now() - q.since), 0) / waiting / 60000) : 0;
     const K = [
@@ -143,13 +144,65 @@
       let btn = '';
       const target = sug || (ME !== 'acc' && docById(ME).visio ? docById(ME) : doctorFreeNow(S));
       if (q.status === 'waiting') btn = target ? `<button type="button" class="qb" data-assign="${q.id}" data-doc="${target.id}">${ME === target.id ? 'Je le prends' : 'Confier à ' + esc(target.short)}</button>` : '<span class="empty">Aucun médecin libre</span>';
-      else if (q.status === 'assigned') btn = `<button type="button" class="qb done" disabled>Connexion…</button>`;
+      else if (q.status === 'assigned') btn = `<button type="button" class="qb done" disabled>${q.invited ? 'Invité · en attente du patient' : 'Connexion…'}</button>`;
       else btn = `<button type="button" class="qb done" disabled>En visio · ${esc(docById(q.doc).short)}</button>`;
       return `<div class="q"><div class="av">${esc(ini)}</div><div class="tx">
         <b>${esc(q.name)}${q.prio ? `<span class="prio ${q.hi ? 'hi' : ''}">${esc(q.prio)}</span>` : ''}${q.me ? '<span class="prio">en ligne</span>' : ''}</b>
         <span>${esc(q.reason)} · attend depuis ${wait} min</span>
         ${sug && q.status === 'waiting' ? `<em>Conseil de l'assistant : ${esc(sug.name)} (${esc(sug.spe.toLowerCase())})</em>` : ''}</div>${btn}</div>`;
     }).join('');
+  }
+
+  /* ---------- Symptômes reçus par message ---------- */
+  const ago = (t) => { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.round(m / 60) + ' h'; };
+  const replier = (sym) => { if (ME !== 'acc') return docById(ME); const t = triage(sym.text); return docById(t.spe) || docById('sb'); };
+  function renderSym() {
+    const list = S.symptoms.slice().sort((a, b) => (a.status === 'new' ? 0 : 1) - (b.status === 'new' ? 0 : 1) || b.at - a.at).slice(0, 12);
+    if (!list.length) { $('symList').innerHTML = '<div class="empty">Aucun message de symptômes.</div>'; return; }
+    $('symList').innerHTML = list.map((x) => {
+      const t = triage(x.text); const ini = x.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+      const done = x.status !== 'new';
+      return `<article class="sym ${done ? 'done' : ''} ${t.hi && !done ? 'hi' : ''}"><div class="av">${esc(ini)}</div><div class="tx">
+        <b>${esc(x.name)}<span class="prio ${t.hi ? 'hi' : ''}">${esc(t.prio)}</span>${x.me ? '<span class="prio">site patient</span>' : ''}</b>
+        <q>${esc(x.text)}</q>
+        <span>${x.since ? 'Depuis : ' + esc(x.since.toLowerCase()) + ' · ' : ''}reçu ${ago(x.at)}</span>
+        <em>Assistant Accueil : ${esc(t.note)}</em>
+        ${done ? `<span class="stt done">${x.status === 'visio' ? 'Visio proposée' : x.status === 'closed' ? 'Classé' : 'Répondu'}${x.by ? ' par ' + esc(docById(x.by).short) : ''}${x.reply ? ' : « ' + esc(x.reply.slice(0, 90)) + (x.reply.length > 90 ? '…' : '') + ' »' : ''}</span>` : ''}</div>
+        ${done ? '' : `<div class="sacts"><button type="button" class="qb" data-sym="${x.id}" data-sa="reply">Répondre par message</button><button type="button" class="qb teal" data-sym="${x.id}" data-sa="visio">Proposer une visio</button><button type="button" class="qb ghost" data-sym="${x.id}" data-sa="close">Classer</button></div>`}</article>`;
+    }).join('');
+  }
+  const REPLIES = [
+    "Rien d'inquiétant d'après votre description : repos, bonne hydratation, et paracétamol si besoin. Reprenez contact si ça ne passe pas sous 3 jours.",
+    'Je préfère vous examiner : prenez rendez-vous en ligne avec moi cette semaine, au cabinet ou en visio.',
+    "Je vous prépare une ordonnance, elle sera dans vos documents d'ici ce soir.",
+    "Pouvez-vous m'envoyer une photo de la zone concernée dans vos messages ?"
+  ];
+  function openReply(id) {
+    const x = S.symptoms.find((y) => y.id === id); const d = replier(x);
+    ui.gm = { sym: id };
+    $('gmBox').innerHTML = `<div class="sh"><h2 id="gmTitle">Répondre à ${esc(x.name)}</h2><span>${esc(d.name)}</span></div>
+      <q class="gq">${esc(x.text)}</q>
+      <div class="rq">${REPLIES.map((r, i) => `<button type="button" data-rq="${i}">${esc(r.split(/[:.]/)[0])}</button>`).join('')}</div>
+      <label class="gf">Votre réponse<textarea id="gmReply" rows="4" placeholder="Écrivez votre réponse au patient…"></textarea></label>
+      <p class="expl">Le patient la reçoit dans « Mes messages » du site.</p>
+      <div class="gbtns"><button type="button" class="qb" data-symsend="${id}">Envoyer la réponse</button><button type="button" class="qb ghost" data-gclose="1">Annuler</button></div>`;
+    $('gm').hidden = false; setTimeout(() => $('gmReply').focus(), 30);
+  }
+  function symAct(id, act, text) {
+    S = load(); const x = S.symptoms.find((y) => y.id === id); if (!x) return; const d = replier(x);
+    x.by = d.id;
+    if (act === 'reply') {
+      x.status = 'answered'; x.reply = text;
+      if (x.me) S.messages.push({ from: 'doc', doc: d.id, text, t: nowTime(), unread: true, re: x.text.slice(0, 70) + (x.text.length > 70 ? '…' : '') });
+      addLog(S, 'Accueil', `${d.short} a répondu par message aux symptômes de ${x.name}.`);
+    } else if (act === 'visio') {
+      const vd = d.visio ? d : doctorFreeNow(S) || docById('sb'); x.by = vd.id; x.status = 'visio';
+      const q = { id: 'q' + Date.now().toString(36), name: x.name, reason: x.text, since: Date.now(), status: 'assigned', doc: vd.id, me: !!x.me, invited: true };
+      S.queue.push(q); S.stats.vis++;
+      if (x.me) S.messages.push({ from: 'doc', doc: vd.id, text: "J'ai lu vos symptômes. J'aimerais en savoir un peu plus : je vous propose qu'on en parle en visio, je suis disponible maintenant.", t: nowTime(), unread: true, re: x.text.slice(0, 70) + (x.text.length > 70 ? '…' : ''), visio: q.id });
+      addLog(S, 'Visio', `${vd.short} propose une visio à ${x.name} suite à ses symptômes. Invitation envoyée.`);
+    } else { x.status = 'closed'; addLog(S, 'Accueil', `Message de symptômes de ${x.name} classé par ${d.short}.`); }
+    save(S);
   }
 
   function renderLog() {
@@ -169,8 +222,12 @@
     document.querySelectorAll('.side-nav .tab').forEach((b) => { b.classList.toggle('on', b.dataset.tab === ui.tab); b.setAttribute('aria-current', b.dataset.tab === ui.tab ? 'page' : 'false'); });
     document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== ui.tab; });
     const waiting = S.queue.filter((q) => q.status === 'waiting').length;
-    const al = $('visioAlert'); al.hidden = !waiting;
-    al.innerHTML = `<span class="dot2"></span><b>${waiting} patient${waiting > 1 ? 's attendent' : ' attend'} en visio</b><span>Voir la file d'attente →</span>`;
+    const nsym = S.symptoms.filter((x) => x.status === 'new').length;
+    const al = $('visioAlert'); al.hidden = !waiting && !nsym;
+    const parts = [];
+    if (nsym) parts.push(`${nsym} message${nsym > 1 ? 's' : ''} de symptômes à lire`);
+    if (waiting) parts.push(`${waiting} patient${waiting > 1 ? 's attendent' : ' attend'} en visio`);
+    al.innerHTML = `<span class="dot2"></span><b>${parts.join(' · ')}</b><span>Voir les demandes →</span>`;
   }
 
   /* ---------- Emploi du temps : semaine en cours ---------- */
@@ -308,7 +365,7 @@
     closeGm(); save(S);
   }
 
-  function all() { S = load(); renderTabs(); renderEdt(); renderHrs(); renderDay(); renderHead(); renderAgents(); renderPlan(); renderQueue(); renderLog(); renderBooked(); }
+  function all() { S = load(); renderTabs(); renderEdt(); renderHrs(); renderDay(); renderHead(); renderAgents(); renderPlan(); renderSym(); renderQueue(); renderLog(); renderBooked(); }
 
   /* ------- Boucle des agents (simulés dans le navigateur) ------- */
   let tick = 0;
@@ -345,6 +402,16 @@
     if (b.dataset.slot) { openGm(b.dataset.slot, b.dataset.sub); return; }
     if (b.dataset.gsub !== undefined) { ui.gm.sub = b.dataset.gsub; renderGm(); return; }
     if (b.dataset.gact) { gmAct(b.dataset.gact); return; }
+    if (b.dataset.sym) { if (b.dataset.sa === 'reply') openReply(b.dataset.sym); else symAct(b.dataset.sym, b.dataset.sa); return; }
+    if (b.dataset.rq) { $('gmReply').value = REPLIES[+b.dataset.rq]; $('gmReply').focus(); return; }
+    if (b.dataset.symsend) { const v = $('gmReply').value.trim(); if (!v) { $('gmReply').classList.add('bad'); $('gmReply').focus(); return; } const id = b.dataset.symsend; closeGm(); symAct(id, 'reply', v); return; }
+    if (b.id === 'newSym') {
+      S = load();
+      const P = [['Lucas M., 7 ans', 'Mal au ventre depuis hier soir, a vomi une fois, pas de fièvre.', 'Aujourd\'hui'], ['Ahmed K.', 'Je dois renouveler mon traitement pour la tension, il me reste 5 jours.', ''], ['Martine P.', 'Essoufflement et douleur dans la poitrine en montant les escaliers.', '2 à 7 jours'], ['Inès V.', 'Mal de gorge et ganglions gonflés, difficile d\'avaler.', '2 à 7 jours']];
+      const [name, text, since] = P[Math.floor(Math.random() * P.length)]; const t = triage(text);
+      S.symptoms.unshift({ id: 's' + Date.now().toString(36), name, text, since, at: Date.now(), status: 'new' }); S.stats.acc++;
+      addLog(S, 'Accueil', `Symptômes reçus par message de ${name} : priorité ${t.prio.toLowerCase()}. ${t.note}`); save(S); return;
+    }
     if (b.dataset.gmode) { b.parentElement.querySelectorAll('button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); return; }
     if (b.dataset.eday) { ui.edtDay = b.dataset.eday; renderEdt(); return; }
     if (b.id === 'dayOff') {

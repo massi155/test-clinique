@@ -38,6 +38,7 @@ function load() {
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
   if (!s) s = seed();
   if (!s.stats) s.stats = { plan: 38, acc: 51, rap: 124, vis: 17 };
+  if (!s.symptoms) s.symptoms = seedSymptoms();
   return s;
 }
 function save(s) {
@@ -45,6 +46,14 @@ function save(s) {
   window.dispatchEvent(new Event('clinique:update'));
 }
 function reset() { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
+
+/* Symptômes envoyés par message : visibles uniquement par l'équipe médicale (dashboard). */
+function seedSymptoms() {
+  return [
+    { id: 's1', name: 'Jean R.', text: 'Toux sèche depuis quelques jours, un peu de fièvre le soir (38 °C). Pas de gêne pour respirer.', since: '2 à 7 jours', at: Date.now() - 25 * 60000, status: 'new' },
+    { id: 's2', name: 'Sophie T.', text: 'Petites plaques rouges sur les avant-bras qui grattent, surtout la nuit.', since: "Plus d'une semaine", at: Date.now() - 52 * 60000, status: 'new' }
+  ];
+}
 
 function seed() {
   return {
@@ -60,6 +69,7 @@ function seed() {
       { from: 'me', doc: 'sb', text: 'Merci docteur ! Faut-il refaire une prise de sang en mars ?', t: '09:20' },
       { from: 'doc', doc: 'sb', text: "Oui, je vous ai joint l'ordonnance.", t: '09:31', file: 'Ordonnance_bilan_mars.pdf' }
     ],
+    symptoms: seedSymptoms(),
     agentsOff: {},
     stats: { plan: 38, acc: 51, rap: 124, vis: 17 }
   };

@@ -166,3 +166,18 @@ table.bk{width:100%;border-collapse:collapse;font-size:14px}
 .orph{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:16px;margin-bottom:14px;background:rgba(255,170,60,.14);border:1px solid rgba(255,210,122,.55)}
 .orph>b{font-size:16px;color:#ffd27a}.orph>span{font-size:14px;color:#ffe9c2}
 .orow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.orow span{flex:1 1 200px;font-weight:700}
+/* Symptômes reçus par message */
+.sym{display:flex;flex-wrap:wrap;gap:14px;padding:14px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);margin-bottom:10px}
+.sym.hi{border-color:rgba(255,122,138,.6);background:rgba(255,122,138,.08)}
+.sym.done{opacity:.6}
+.sym .av{width:42px;height:42px;flex:none;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.sym .tx{flex:1 1 260px;display:flex;flex-direction:column;gap:4px}
+.sym .tx b{font-size:16px}.sym .tx span{font-size:13px;color:#c3d0ec}.sym .tx em{font-style:normal;font-size:13px;color:#ffe2a8}
+.sym q,.gq{display:block;font-size:15px;line-height:1.5;color:#fff;background:rgba(255,255,255,.07);border-left:3px solid #7ff0d9;border-radius:8px;padding:8px 12px;quotes:none}
+.sacts{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;padding-left:56px}
+.sacts .qb{flex:1 1 160px}
+.rq{display:flex;flex-wrap:wrap;gap:6px}
+.rq button{min-height:36px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3)}
+.gf textarea{border-radius:12px;padding:10px 12px;font-size:16px;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);resize:vertical}
+.gf textarea.bad{border-color:#ff7a8a}
+@media(max-width:600px){.sacts{padding-left:0}}

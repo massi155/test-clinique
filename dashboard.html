@@ -17,7 +17,7 @@
     <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#fff" fill-opacity=".9"/><path d="M15 8v14M8 15h14" stroke="#1f5eff" stroke-width="3.2" stroke-linecap="round"/></svg>Lumen · Clinique</div>
     <button type="button" class="tab on" data-tab="journee">Ma journée</button>
     <button type="button" class="tab" data-tab="edt">Mon emploi du temps</button>
-    <button type="button" class="tab" data-tab="visio">Visio à la demande <span class="badge" id="navQ"></span></button>
+    <button type="button" class="tab" data-tab="visio">Demandes des patients <span class="badge" id="navQ"></span></button>
     <button type="button" class="tab" data-tab="clinique">Clinique &amp; assistants</button>
     <a href="index.html">Voir le site patient</a>
     <div class="note"><strong id="nbActive">4 assistants actifs</strong><br>Ils proposent, l'équipe valide. Chaque assistant peut être mis en pause.</div>
@@ -56,9 +56,13 @@
     </div>
 
     <div class="view" data-view="visio" hidden>
+      <section class="glass pad"><div class="sh"><h2>Symptômes reçus par message</h2><span>Visibles uniquement par l'équipe médicale</span></div>
+        <p class="expl">Le patient décrit ses symptômes sans faire de visio. Répondez par message, ou proposez-lui une visio si vous avez besoin de plus de détails.</p>
+        <div id="symList"></div>
+        <button class="glass gbtn small" type="button" id="newSym">+ Simuler un message de symptômes</button></section>
       <div class="two">
-        <section class="glass pad"><div class="sh"><h2>Patients qui attendent</h2><span>Visio sans rendez-vous</span></div><div id="queue"></div>
-          <button class="glass gbtn small" type="button" id="newReq">+ Simuler une nouvelle demande</button></section>
+        <section class="glass pad"><div class="sh"><h2>Visio : patients qui attendent</h2><span>Visio sans rendez-vous</span></div><div id="queue"></div>
+          <button class="glass gbtn small" type="button" id="newReq">+ Simuler une demande de visio</button></section>
         <section class="glass pad"><div class="sh"><h2>Ce que font les assistants</h2><span class="live"><i></i>en direct</span></div><div id="log" class="log"></div></section>
       </div>
     </div>

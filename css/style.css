@@ -193,3 +193,24 @@ header.top .staff{min-height:40px;font-size:14px}
 }
 .appt .x.mv{color:var(--blue)}
 .sheet-box .dpills{margin:0}
+/* Un souci de santé : symptômes par message ou visio */
+.since{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-weight:700;color:#e3fbf7}
+.quick button.on{background:#fff;color:var(--tealdk);border-color:#fff}
+.od-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.ondemand .go,.ondemand .go2{flex-direction:column;gap:2px;min-height:72px;padding:10px 16px;border-radius:16px;font-size:17px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.ondemand .go svg,.ondemand .go2 svg{margin-bottom:2px}
+.ondemand .go small,.ondemand .go2 small{font-size:13px;font-weight:600;color:inherit;opacity:.85}
+.ondemand .go2{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7)}
+.ondemand .go2:hover{background:rgba(255,255,255,.12)}
+.od-err{margin:0;background:#fff3f4;color:#8f1a2a;border-radius:10px;padding:8px 12px;font-weight:700;font-size:15px}
+.care-done{display:flex;flex-direction:column;gap:14px;text-align:center;align-items:center}
+.care-done .od-actions{width:100%}
+.okw{color:#fff}
+.lnk{color:#fff;text-decoration:underline;font-weight:800}
+#careForm{display:flex;flex-direction:column;gap:14px}
+.bub .who{font-size:12px;color:var(--navy);margin-bottom:2px}
+.bub .re{font-style:normal;font-size:12px;color:var(--muted);border-left:3px solid #cfd9ec;padding-left:8px;margin:2px 0 4px}
+.bub.unread{box-shadow:0 0 0 2px var(--teal)}
+.bub .vlink{margin-top:8px;align-self:flex-start;color:#fff}
+.tile.has-new{border-color:var(--teal)}
+.tile.has-new span{color:var(--tealdk);font-weight:800}
