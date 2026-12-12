@@ -1,7 +1,7 @@
 {
   let S = load();
   const days = nextDays(5);
-  const ui = { need: 'all', mode: 'any', pick: {}, sheet: null, typing: false, since: '' };
+  const ui = { need: 'all', mode: 'any', pick: {}, sheet: null, typing: false, since: '', q: '', f: {} };
   const $ = (id) => document.getElementById(id);
 
   const NEEDS = [
@@ -18,7 +18,7 @@
   const MSG_QUICK = ["J'ai besoin d'une ordonnance", 'Je voudrais un rendez-vous', 'Merci docteur'];
 
   const longDay = (k) => { const s = fmtDay(k); return s[0].toUpperCase() + s.slice(1); };
-  const mine = () => S.appointments.filter((a) => a.status !== 'cancelled' && a.patient === PATIENT.name).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time));
+  const mine = () => S.appointments.filter((a) => a.status !== 'cancelled' && (a.patient === PATIENT.name || a.account === PATIENT.name)).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time));
   const place = (a, d) => (a.mode === 'visio' ? 'En visio' : 'Au cabinet · ' + d.room);
   const ICON_OK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3 3 7-7"/></svg>';
 
@@ -34,13 +34,27 @@
   $('msgQuick').innerHTML = MSG_QUICK.map((q) => `<button type="button" data-msgq="${esc(q)}">${esc(q)}</button>`).join('');
 
   function renderNeeds() {
+    renderFilters();
     $('needs').innerHTML = NEEDS.map((n) => `<button type="button" data-need="${n.id}" class="${n.id === ui.need ? 'on' : ''}" aria-pressed="${n.id === ui.need}"><b>${n.label}</b><span>${n.sub}</span></button>`).join('');
     $('modes').innerHTML = MODES.map(([id, l]) => `<button type="button" data-pmode="${id}" class="${id === ui.mode ? 'on' : ''}" aria-pressed="${id === ui.mode}">${l}</button>`).join('');
   }
 
+  const FILTERS = [['soon', "Disponible aujourd'hui ou demain"], ['s1', 'Sans dépassement (secteur 1)'], ['en', "Parle anglais"]];
+  const norm = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function firstSlot(d) { for (const day of days) { const f = freeSlots(S, d, day); if (f.length) return { day: dayKey(day), time: f[0].t, i: days.indexOf(day) }; } return null; }
+  function renderFilters() { $('filters').innerHTML = FILTERS.map(([id, l]) => `<button type="button" data-filter="${id}" class="${ui.f[id] ? 'on' : ''}" aria-pressed="${!!ui.f[id]}">${l}</button>`).join(''); }
+  function matches(d) {
+    const P = PROFILES[d.id];
+    if (ui.q) { const hay = norm([d.name, d.spe, ...P.exp, ...P.motifs].join(' ')); if (!norm(ui.q).split(/\s+/).every((w) => hay.includes(w))) return false; }
+    if (ui.f.s1 && !P.s1) return false;
+    if (ui.f.en && !P.lang.includes('Anglais')) return false;
+    if (ui.f.soon) { const f = firstSlot(d); if (!f || f.i > 1) return false; }
+    return true;
+  }
+
   function renderDocs() {
-    const list = DOCTORS.filter((d) => (ui.need === 'all' || d.id === ui.need) && (ui.mode !== 'visio' || d.visio));
-    if (!list.length) { $('docs').innerHTML = '<div class="card">Ce médecin ne consulte pas en visio. Choisissez « Au cabinet » ou « Peu importe ».</div>'; return; }
+    const list = DOCTORS.filter((d) => (ui.q || ui.need === 'all' || d.id === ui.need) && (ui.mode !== 'visio' || d.visio) && matches(d));
+    if (!list.length) { $('docs').innerHTML = `<div class="card">Aucun médecin ne correspond à votre recherche. <button type="button" class="btn link" id="clearF">Effacer la recherche et les filtres</button></div>`; return; }
     $('docs').innerHTML = list.map((d) => {
       let first = null;
       for (const day of days) { const f = freeSlots(S, d, day); if (f.length) { first = { day: dayKey(day), time: f[0].t }; break; } }
@@ -58,7 +72,8 @@
       return `<article class="card doc2">
         <div class="who"><div class="avatar" style="background:${d.bg};color:${d.fg}">${d.ini}</div>
           <div><div class="name">${d.name}</div><div class="spe">${d.spe}</div>
-          <div class="chips"><span class="chip">Cabinet · ${d.room}</span>${d.visio ? '<span class="chip v">Visio possible</span>' : ''}</div></div></div>
+          <div class="chips"><span class="chip">Cabinet · ${d.room}</span>${d.visio ? '<span class="chip v">Visio possible</span>' : ''}<span class="chip g">${PROFILES[d.id].s1 ? 'Secteur 1' : 'Secteur 2'} · ${PROFILES[d.id].tarifs[0][1]}</span></div>
+          <button type="button" class="btn link prof" data-profile="${d.id}">Voir le profil, les tarifs et l'accès</button></div></div>
         <div class="acts">
           ${first ? `<button type="button" class="btn primary big" data-doc="${d.id}" data-day="${first.day}" data-time="${first.time}"><span>Premier créneau</span>${longDay(first.day)} à ${first.time}</button>` : '<span class="hint">Complet cette semaine</span>'}
           <button type="button" class="btn ghost" data-toggle="${d.id}" aria-expanded="${!!pk}">${pk ? 'Masquer les horaires' : 'Choisir une autre heure'}</button>
@@ -76,7 +91,7 @@
     if (!a) { $('nextCard').innerHTML = ''; return; }
     const d = docById(a.doc);
     $('nextCard').innerHTML = `<div class="nextc"><div class="avatar" style="background:${d.bg};color:${d.fg}">${d.ini}</div>
-      <div class="nx"><span>Votre prochain rendez-vous</span><b>${longDay(a.day)} à ${a.time}</b><em>${d.name} · ${place(a, d)}</em></div>
+      <div class="nx"><span>${a.patient !== PATIENT.name ? 'Prochain rendez-vous de ' + esc(a.patient) : 'Votre prochain rendez-vous'}</span><b>${longDay(a.day)} à ${a.time}</b><em>${d.name} · ${place(a, d)}</em></div>
       ${a.mode === 'visio' ? `<a class="btn teal" href="visio.html?rdv=${a.id}">Rejoindre la visio</a>` : ''}
       <button type="button" class="btn ghost" data-move="${a.id}">Déplacer</button>
       <button type="button" class="btn ghost" data-cancel="${a.id}">Annuler</button></div>`;
@@ -88,9 +103,31 @@
     $('appts').innerHTML = list.map((a) => {
       const d = docById(a.doc); const dt = new Date(a.day + 'T12:00');
       return `<div class="appt"><div class="cal">${dt.getDate()}<small>${MONTHS[dt.getMonth()].toUpperCase()}</small></div>
-        <div class="info"><strong>${a.time} · ${d.name}</strong><br>${place(a, d)}</div>
-        <div class="aa">${a.mode === 'visio' ? `<a class="btn teal sm" href="visio.html?rdv=${a.id}">Rejoindre</a>` : ''}<button class="x mv" type="button" data-move="${a.id}">Déplacer</button><button class="x" type="button" data-cancel="${a.id}">Annuler</button></div></div>`;
+        <div class="info"><strong>${a.time} · ${d.name}</strong><br>${place(a, d)}${a.patient !== PATIENT.name ? ` · <b>pour ${esc(a.patient)}</b>` : ''}<br><span class="hint">${esc(a.motif)}</span>
+          <button type="button" class="alert-t ${a.alert ? 'on' : ''}" data-alert="${a.id}" aria-pressed="${!!a.alert}">${a.alert ? '🔔 Alerte activée : je serai prévenu(e) si un créneau plus tôt se libère' : '🔕 Me prévenir si un créneau plus tôt se libère'}</button></div>
+        <div class="aa">${a.mode === 'visio' ? `<a class="btn teal sm" href="visio.html?rdv=${a.id}">Rejoindre</a>` : ''}<button class="x mv" type="button" data-move="${a.id}">Déplacer</button><button class="x" type="button" data-cancel="${a.id}">Annuler</button></div>
+        ${a.offer ? `<div class="offer"><b>Un créneau plus tôt s'est libéré : ${longDay(a.offer.day)} à ${a.offer.time}</b><div><button type="button" class="btn primary sm" data-take="${a.id}">Avancer mon rendez-vous</button><button type="button" class="btn link" data-skip="${a.id}">Non merci</button></div></div>` : ''}</div>`;
     }).join('');
+  }
+
+  function renderEspace() {
+    $('docList').innerHTML = S.docs.map((x) => `<div class="dline"><span class="dico">📄</span><div class="info"><strong>${esc(x.name)}</strong><br><span class="hint">${esc(x.kind)} · ${esc(x.who)} · ${esc(x.date)}${x.doc ? ' · partagé avec ' + esc(docById(x.doc).short) : ''}</span></div><button type="button" class="x mv" data-viewdoc="${x.id}">Ouvrir</button></div>`).join('');
+    $('relList').innerHTML = S.relatives.map((r) => `<div class="dline"><span class="avatar sm2">${esc(r.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2))}</span><div class="info"><strong>${esc(r.name)}</strong><br><span class="hint">${esc(r.rel)}</span></div>${r.id === 'me' ? '' : `<button type="button" class="x" data-delrel="${r.id}">Retirer</button>`}</div>`).join('');
+  }
+
+  /* Alerte « créneau plus tôt » : l'assistant Planification surveille les annulations. */
+  const earlier = (a) => { const d = docById(a.doc); const out = []; for (const day of days) { const k = dayKey(day); if (k > a.day) break; for (const f of freeSlots(S, d, day)) if (k < a.day || f.t < a.time) out.push(k + '|' + f.t); } return out; };
+  function checkAlerts() {
+    let changed = false;
+    for (const a of mine()) {
+      if (!a.alert || a.offer) continue;
+      const fresh = earlier(a).filter((x) => !(a.seen || []).includes(x));
+      if (!fresh.length) continue;
+      const [day, time] = fresh[0].split('|'); a.offer = { day, time }; changed = true;
+      S.messages.push({ from: 'doc', doc: a.doc, text: `Bonne nouvelle : un créneau plus tôt s'est libéré, ${fmtDay(day)} à ${time}. Vous pouvez avancer votre rendez-vous depuis « Mes rendez-vous ».`, t: nowTime(), unread: true });
+      addLog(S, 'Planification', `Créneau libéré (${docById(a.doc).short}, ${fmtDay(day)} ${time}) proposé à ${a.patient}, qui avait demandé une alerte.`);
+    }
+    if (changed) save(S);
   }
 
   function renderMsgs() {
@@ -120,7 +157,15 @@
         ${d.visio ? `<div class="lbl">Comment souhaitez-vous consulter&nbsp;?</div>
         <div class="seg"><button type="button" data-mode="cabinet" class="${s.mode === 'cabinet' ? 'on' : ''}" aria-pressed="${s.mode === 'cabinet'}">Au cabinet<small>${d.room}</small></button><button type="button" data-mode="visio" class="${s.mode === 'visio' ? 'on' : ''}" aria-pressed="${s.mode === 'visio'}">En visio<small>depuis chez vous</small></button></div>`
         : `<div class="lbl">Au cabinet · ${d.room} (ce médecin ne consulte pas en visio)</div>`}
-        <label class="field">Motif (facultatif)<input id="motif" type="text" placeholder="Ex. : contrôle annuel" value="${esc(s.motif || '')}"></label>
+        <div class="lbl">Pour qui&nbsp;?</div>
+        <div class="pills">${S.relatives.map((r) => `<button type="button" data-for="${r.id}" class="${s.for === r.id ? 'on' : ''}" aria-pressed="${s.for === r.id}">${esc(r.id === 'me' ? 'Moi' : r.name)}</button>`).join('')}<a class="pl-add" href="#espace" data-close="1">+ Ajouter un proche</a></div>
+        <div class="lbl">Avez-vous déjà consulté ce médecin&nbsp;?</div>
+        <div class="pills">${[['yes', 'Oui'], ['no', 'Non, c\'est la première fois']].map(([v, l]) => `<button type="button" data-known="${v}" class="${s.known === v ? 'on' : ''}" aria-pressed="${s.known === v}">${l}</button>`).join('')}</div>
+        <div class="lbl">Motif de la consultation</div>
+        <div class="pills">${PROFILES[d.id].motifs.map((m) => `<button type="button" data-motif="${esc(m)}" class="${s.motif === m ? 'on' : ''}" aria-pressed="${s.motif === m}">${esc(m)}</button>`).join('')}</div>
+        <label class="field">Informations pour le médecin (facultatif)<input id="note" type="text" placeholder="Ex. : apporter les résultats de la prise de sang" value="${esc(s.note || '')}"></label>
+        <p class="price">${esc(PROFILES[d.id].tarifs[s.mode === 'visio' && PROFILES[d.id].tarifs[1] ? 1 : 0].join(' : '))} · ${esc(PROFILES[d.id].secteur)} · Carte Vitale acceptée</p>
+        <p class="od-err" id="bkErr" hidden>Choisissez le motif de la consultation.</p>
         <button class="btn primary big" type="button" id="confirm">Confirmer le rendez-vous</button>
         <button class="btn link" type="button" data-close="1">Retour</button>`;
     } else if (s.kind === 'move') {
@@ -136,8 +181,28 @@
       const a = s.appt; const d = docById(a.doc);
       box.innerHTML = `<div class="okbig">${ICON_OK}</div><h2 id="sheetTitle" class="center">${s.moved ? 'C\'est déplacé' : 'C\'est réservé'}&nbsp;!</h2>
         <p class="center">${d.name}<br><b>${longDay(a.day)} à ${a.time}</b><br>${place(a, d)}</p>
-        <p class="center hint">Vous recevrez un SMS de rappel la veille. Le rendez-vous apparaît déjà dans l'agenda du médecin.</p>
+        <div class="bring"><b>${a.mode === 'visio' ? 'Pour la visio' : 'À apporter'}</b><ul>${a.mode === 'visio' ? '<li>Un endroit calme, avec caméra et micro</li><li>Votre carte Vitale à portée de main</li><li>Vos ordonnances en cours</li>' : '<li>Votre carte Vitale et votre carte de mutuelle</li><li>Vos ordonnances et résultats récents</li><li>Arrivez 5 minutes avant, ' + esc(d.room) + '</li>'}</ul></div>
+        <p class="center hint">Vous recevrez un rappel par SMS la veille. Le rendez-vous apparaît déjà dans l'agenda du médecin.</p>
+        <button class="btn ghost big" type="button" data-ics="${a.id}">📅 Ajouter à mon agenda</button>
         <a class="btn primary big" href="#suivi" data-close="1">Voir mes rendez-vous</a>
+        <button class="btn link" type="button" data-close="1">Fermer</button>`;
+    } else if (s.kind === 'profile') {
+      const d = docById(s.doc); const P = PROFILES[d.id]; const f = firstSlot(d);
+      const H = hoursOf(S, d); const DN = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+      box.innerHTML = `<div class="sum"><div class="avatar" style="background:${d.bg};color:${d.fg}">${d.ini}</div><div><h2 id="sheetTitle">${d.name}</h2><span>${d.spe}</span></div></div>
+        <p>${esc(P.bio)}</p>
+        <div class="pf"><b>Expertises</b><div class="chips">${P.exp.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div></div>
+        <div class="pf"><b>Tarifs</b>${P.tarifs.map(([a, b]) => `<div class="row2"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}<span class="hint">${esc(P.secteur)} · ${esc(CLINIC.vitale)}</span></div>
+        <div class="pf"><b>Moyens de paiement</b><span>${esc(CLINIC.pay)}</span></div>
+        <div class="pf"><b>Langues parlées</b><span>${esc(P.lang.join(', '))}</span></div>
+        <div class="pf"><b>Horaires de consultation</b>${[1, 2, 3, 4, 5].map((i) => `<div class="row2"><span>${DN[i]}</span><span>${(H[i] || []).map(([x, y]) => hm(x) + '–' + hm(y)).join(', ') || 'Pas de consultation'}</span></div>`).join('')}</div>
+        <div class="pf"><b>Adresse et accès</b><span>${esc(CLINIC.addr)} · ${esc(d.room)}</span><span class="hint">${esc(CLINIC.access)}</span></div>
+        ${f ? `<button type="button" class="btn primary big" data-doc="${d.id}" data-day="${f.day}" data-time="${f.time}">Prendre rendez-vous · ${longDay(f.day)} à ${f.time}</button>` : '<p class="hint">Complet cette semaine.</p>'}
+        <button class="btn link" type="button" data-close="1">Fermer</button>`;
+    } else if (s.kind === 'viewdoc') {
+      const x = S.docs.find((y) => y.id === s.id);
+      box.innerHTML = `<h2 id="sheetTitle">${esc(x.name)}</h2><p class="hint">${esc(x.kind)} · ${esc(x.who)} · ${esc(x.date)}${x.doc ? ' · ' + esc(docById(x.doc).name) : ''}</p>
+        <div class="docprev"><b>Clinique Lumen</b><span>${esc(x.kind)}</span><i></i><i></i><i class="s"></i><i></i><i class="s"></i><small>Aperçu de démonstration</small></div>
         <button class="btn link" type="button" data-close="1">Fermer</button>`;
     } else if (s.kind === 'cancel') {
       const a = S.appointments.find((x) => x.id === s.id); const d = docById(a.doc);
@@ -149,7 +214,7 @@
     }
   }
 
-  function all() { S = load(); renderNeeds(); renderDocs(); renderNext(); renderAppts(); renderMsgs(); renderOnline(); if (ui.sheet && ui.sheet.kind !== 'done') renderSheet(); }
+  function all() { S = load(); checkAlerts(); renderNeeds(); renderDocs(); renderNext(); renderAppts(); renderMsgs(); renderEspace(); renderOnline(); if (ui.sheet && ui.sheet.kind !== 'done') renderSheet(); }
 
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button, a[data-close]'); if (!t) return;
@@ -165,16 +230,42 @@
     else if (t.dataset.pday) { ui.pick[t.dataset.doc] = t.dataset.pday; renderDocs(); }
     else if (t.dataset.time) {
       const d = docById(t.dataset.doc);
-      openSheet({ kind: 'book', doc: d.id, day: t.dataset.day, time: t.dataset.time, mode: ui.mode === 'visio' && d.visio ? 'visio' : 'cabinet' });
+      const forId = ui.need === 'kh' && S.relatives.find((r) => r.id !== 'me') ? S.relatives.find((r) => r.id !== 'me').id : 'me';
+      openSheet({ kind: 'book', doc: d.id, day: t.dataset.day, time: t.dataset.time, mode: ui.mode === 'visio' && d.visio ? 'visio' : 'cabinet', for: forId, known: S.appointments.some((x) => x.doc === d.id && x.account === PATIENT.name) ? 'yes' : '' });
     }
-    else if (t.dataset.mode && ui.sheet) { ui.sheet.motif = $('motif').value; ui.sheet.mode = t.dataset.mode; renderSheet(); }
+    else if (ui.sheet && ui.sheet.kind === 'book' && (t.dataset.mode || t.dataset.for || t.dataset.known || t.dataset.motif)) {
+      const s = ui.sheet; s.note = $('note').value;
+      if (t.dataset.mode) s.mode = t.dataset.mode; if (t.dataset.for) s.for = t.dataset.for; if (t.dataset.known) s.known = t.dataset.known; if (t.dataset.motif) s.motif = t.dataset.motif;
+      renderSheet();
+    }
+    else if (t.dataset.filter) { ui.f[t.dataset.filter] = !ui.f[t.dataset.filter]; renderNeeds(); renderDocs(); }
+    else if (t.id === 'clearF') { ui.f = {}; ui.q = ''; $('q').value = ''; ui.need = 'all'; ui.mode = 'any'; renderNeeds(); renderDocs(); }
+    else if (t.dataset.profile) openSheet({ kind: 'profile', doc: t.dataset.profile });
+    else if (t.dataset.viewdoc) openSheet({ kind: 'viewdoc', id: t.dataset.viewdoc });
+    else if (t.dataset.delrel) { S = load(); S.relatives = S.relatives.filter((r) => r.id !== t.dataset.delrel); save(S); all(); }
+    else if (t.dataset.ics) ics(S.appointments.find((x) => x.id === t.dataset.ics));
+    else if (t.dataset.alert) {
+      S = load(); const a = S.appointments.find((x) => x.id === t.dataset.alert); a.alert = !a.alert; a.seen = a.alert ? earlier(a) : []; delete a.offer;
+      if (a.alert) addLog(S, 'Planification', `Alerte activée : ${a.patient} veut avancer son RDV avec ${docById(a.doc).short} si un créneau se libère.`);
+      save(S); all(); toast(a.alert ? 'Alerte activée' : 'Alerte désactivée');
+    }
+    else if (t.dataset.take) {
+      S = load(); const a = S.appointments.find((x) => x.id === t.dataset.take); const o = a.offer;
+      if (!freeSlots(S, docById(a.doc), new Date(o.day + 'T12:00')).some((f) => f.t === o.time)) { delete a.offer; save(S); all(); toast('Ce créneau vient d\'être pris.'); return; }
+      const from = fmtDay(a.day) + ' ' + a.time; a.day = o.day; a.time = o.time; delete a.offer; a.alert = false;
+      addLog(S, 'Planification', `${a.patient} a avancé son RDV avec ${docById(a.doc).short} : ${from} → ${fmtDay(a.day)} ${a.time}.`);
+      save(S); ui.sheet = { kind: 'done', appt: a, moved: true }; all(); openSheet(ui.sheet);
+    }
+    else if (t.dataset.skip) { S = load(); const a = S.appointments.find((x) => x.id === t.dataset.skip); a.seen = (a.seen || []).concat(a.offer.day + '|' + a.offer.time); delete a.offer; save(S); all(); }
     else if (t.id === 'confirm') {
       S = load(); const s = ui.sheet; const d = docById(s.doc);
+      if (!s.motif) { $('bkErr').hidden = false; $('bkErr').scrollIntoView({ block: 'center' }); return; }
+      const rel = S.relatives.find((r) => r.id === s.for) || S.relatives[0];
       if (S.appointments.some((x) => x.doc === d.id && x.day === s.day && x.time === s.time && x.status !== 'cancelled')) { toast('Ce créneau vient d\'être pris, choisissez-en un autre.'); closeSheet(); all(); return; }
-      const a = { id: 'r' + Date.now().toString(36), doc: d.id, day: s.day, time: s.time, mode: s.mode, motif: $('motif').value.trim() || 'Consultation', patient: PATIENT.name, status: 'confirmed', created: Date.now() };
+      const a = { id: 'r' + Date.now().toString(36), doc: d.id, day: s.day, time: s.time, mode: s.mode, motif: s.motif, newp: s.known === 'no', note: $('note').value.trim(), patient: rel.name, account: PATIENT.name, status: 'confirmed', created: Date.now() };
       S.appointments.push(a);
-      addLog(S, 'Planification', `Nouveau RDV : ${PATIENT.name} avec ${d.short}, ${fmtDay(a.day)} ${a.time} (${a.mode}).`);
-      addLog(S, 'Rappels', `Rappel SMS programmé la veille du RDV de ${PATIENT.name}.`);
+      addLog(S, 'Planification', `Nouveau RDV : ${rel.name} avec ${d.short}, ${fmtDay(a.day)} ${a.time} (${a.mode}) · ${a.motif}${a.newp ? ' · nouveau patient' : ''}.`);
+      addLog(S, 'Rappels', `Rappel SMS programmé la veille du RDV de ${rel.name}.`);
       save(S); ui.sheet = { kind: 'done', appt: a }; ui.pick = {}; all(); renderSheet();
     }
     else if (t.dataset.cancel) openSheet({ kind: 'cancel', id: t.dataset.cancel });
@@ -250,6 +341,26 @@
     }, 2200);
   });
 
+  $('q').addEventListener('input', () => { ui.q = $('q').value.trim(); renderDocs(); });
+  $('addRel').addEventListener('submit', (e) => {
+    e.preventDefault(); const v = $('relName').value.trim(); if (!v) { $('relName').focus(); return; }
+    S = load(); S.relatives.push({ id: 'p' + Date.now().toString(36), name: v, rel: 'Proche' }); save(S); $('relName').value = ''; all(); toast(v + ' a été ajouté(e) à vos proches');
+  });
+  $('upload').addEventListener('change', () => {
+    const f = $('upload').files[0]; if (!f) return;
+    S = load(); S.docs.unshift({ id: 'd' + Date.now().toString(36), name: f.name, kind: 'Ajouté par vous', doc: 'sb', date: "aujourd'hui", who: PATIENT.name });
+    addLog(S, 'Accueil', `${PATIENT.name} a ajouté un document (${f.name}) partagé avec ${docById('sb').short}.`);
+    save(S); $('upload').value = ''; all(); toast('Document ajouté et partagé avec votre médecin traitant');
+  });
+  /* Fichier agenda (.ics) pour ajouter le RDV à Google Agenda, Outlook ou l'agenda du téléphone. */
+  function ics(a) {
+    const d = docById(a.doc); const dt = (k, t) => k.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
+    const end = hm(toH(a.time) + slotOf(S, d) / 60);
+    const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Clinique Lumen//Demo//FR', 'BEGIN:VEVENT', 'UID:' + a.id + '@clinique-lumen.demo', 'DTSTAMP:' + dt(dayKey(new Date()), '00:00'), 'DTSTART:' + dt(a.day, a.time), 'DTEND:' + dt(a.day, end),
+      'SUMMARY:RDV ' + d.name + ' (' + a.motif + ')', 'LOCATION:' + (a.mode === 'visio' ? 'Visio' : CLINIC.addr + ' - ' + d.room), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })); el.download = 'rendez-vous-clinique.ics'; el.click();
+    toast('Fichier agenda téléchargé');
+  }
   window.addEventListener('storage', all);
   if (location.hash === '#suivi' || location.hash === '#suivi-msg') markRead();
   setInterval(renderOnline, 5000);

@@ -15,6 +15,21 @@ const DOCTORS = [
     hours: { 1: [[9, 12], [13.5, 17.5]], 2: [[13.5, 18]], 4: [[9, 12], [13.5, 17.5]], 5: [[9, 12]] } }
 ];
 
+/* Fiche publique de chaque médecin (profil, tarifs, motifs de consultation). */
+const PROFILES = {
+  sb: { bio: "Médecin généraliste à la clinique depuis 2016. Suivi des adultes et des enfants, prévention, maladies chroniques.", exp: ['Suivi des maladies chroniques', 'Vaccination', 'Certificats médicaux', 'Prévention'], lang: ['Français', 'Anglais', 'Arabe'], secteur: 'Secteur 1', s1: true,
+    tarifs: [['Consultation', '30 €'], ['Téléconsultation', '30 €'], ['Certificat de sport', '30 €']], motifs: ['Première consultation', 'Consultation de suivi', "Renouvellement d'ordonnance", 'Certificat médical', 'Vaccination'] },
+  ml: { bio: "Cardiologue. Bilans cardiaques, hypertension, suivi après un événement cardiaque. Électrocardiogramme et échographie sur place.", exp: ['Hypertension', 'Électrocardiogramme', 'Échographie cardiaque', 'Bilan avant sport'], lang: ['Français'], secteur: 'Secteur 2 (dépassements possibles)', s1: false,
+    tarifs: [['Consultation', '60 €'], ['Consultation + électrocardiogramme', '75 €']], motifs: ['Première consultation', 'Consultation de suivi', 'Bilan avant sport', 'Contrôle de tension'] },
+  im: { bio: "Dermatologue. Peau, cheveux et ongles, dépistage des grains de beauté, acné et eczéma.", exp: ['Dépistage des grains de beauté', 'Acné', 'Eczéma', 'Psoriasis'], lang: ['Français', 'Espagnol'], secteur: 'Secteur 1', s1: true,
+    tarifs: [['Consultation', '30 €'], ['Téléconsultation', '30 €']], motifs: ['Première consultation', 'Consultation de suivi', 'Contrôle des grains de beauté', 'Problème de peau'] },
+  kh: { bio: "Pédiatre. Suivi des nourrissons et des enfants jusqu'à 16 ans, vaccins, certificats.", exp: ['Suivi du nourrisson', 'Vaccins', 'Asthme de l\'enfant', 'Certificats'], lang: ['Français', 'Anglais', 'Arabe'], secteur: 'Secteur 1', s1: true,
+    tarifs: [['Consultation enfant', '32 €'], ['Téléconsultation', '30 €']], motifs: ['Enfant malade', 'Suivi du nourrisson', 'Vaccination', 'Certificat médical', 'Première consultation'] },
+  an: { bio: "Gynécologue. Suivi gynécologique, contraception, suivi de grossesse.", exp: ['Contraception', 'Suivi de grossesse', 'Frottis', 'Ménopause'], lang: ['Français', 'Anglais', 'Vietnamien'], secteur: 'Secteur 2 (dépassements possibles)', s1: false,
+    tarifs: [['Consultation', '50 €'], ['Suivi de grossesse', 'Pris en charge à 100 %']], motifs: ['Première consultation', 'Suivi gynécologique', 'Contraception', 'Suivi de grossesse'] }
+};
+const CLINIC = { addr: '12 rue des Tilleuls, 69003 Lyon (adresse fictive)', access: 'Métro ligne B, arrêt « Saxe » · parking gratuit au sous-sol · accessible en fauteuil roulant', pay: 'Carte bancaire, espèces, chèque', vitale: 'Carte Vitale acceptée · tiers payant pour la part Sécurité sociale' };
+
 const PATIENT = { name: 'Camille L.', ini: 'CL' };
 const KEY = 'clinique-demo-v1';
 
@@ -39,6 +54,8 @@ function load() {
   if (!s) s = seed();
   if (!s.stats) s.stats = { plan: 38, acc: 51, rap: 124, vis: 17 };
   if (!s.symptoms) s.symptoms = seedSymptoms();
+  if (!s.relatives) s.relatives = seedRelatives();
+  if (!s.docs) s.docs = seedDocs();
   return s;
 }
 function save(s) {
@@ -52,6 +69,16 @@ function seedSymptoms() {
   return [
     { id: 's1', name: 'Jean R.', text: 'Toux sèche depuis quelques jours, un peu de fièvre le soir (38 °C). Pas de gêne pour respirer.', since: '2 à 7 jours', at: Date.now() - 25 * 60000, status: 'new' },
     { id: 's2', name: 'Sophie T.', text: 'Petites plaques rouges sur les avant-bras qui grattent, surtout la nuit.', since: "Plus d'une semaine", at: Date.now() - 52 * 60000, status: 'new' }
+  ];
+}
+
+/* Proches dont la patiente gère les rendez-vous, et ses documents. */
+function seedRelatives() { return [{ id: 'me', name: 'Camille L.', rel: 'Moi' }, { id: 'p1', name: 'Léo L.', rel: 'Mon fils · 6 ans' }]; }
+function seedDocs() {
+  return [
+    { id: 'd1', name: 'Ordonnance – bilan sanguin de mars', kind: 'Ordonnance', doc: 'sb', date: '10 déc.', who: 'Camille L.' },
+    { id: 'd2', name: 'Résultats de prise de sang', kind: 'Résultats', doc: 'sb', date: '2 déc.', who: 'Camille L.' },
+    { id: 'd3', name: 'Carnet de vaccination', kind: 'Vaccins', doc: 'kh', date: '14 sept.', who: 'Léo L.' }
   ];
 }
 
@@ -70,6 +97,8 @@ function seed() {
       { from: 'doc', doc: 'sb', text: "Oui, je vous ai joint l'ordonnance.", t: '09:31', file: 'Ordonnance_bilan_mars.pdf' }
     ],
     symptoms: seedSymptoms(),
+    relatives: seedRelatives(),
+    docs: seedDocs(),
     agentsOff: {},
     stats: { plan: 38, acc: 51, rap: 124, vis: 17 }
   };

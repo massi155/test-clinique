@@ -35,7 +35,7 @@
       if (!sl.appt && !sl.taken) continue;
       const r = seeded(d.id + k + sl.t + 'p'); const key = d.id + '|' + k + '|' + sl.t;
       const w = who(d, k, sl);
-      out.push({ key, d, k, t: sl.t, h: sl.h, mode: sl.mode, online: w.online, appt: sl.appt, name: w.name, motif: w.motif, st: S.visits[key] || '' });
+      out.push({ key, d, k, t: sl.t, h: sl.h, mode: sl.mode, online: w.online, appt: sl.appt, name: w.name, motif: w.motif, newp: w.newp, note: w.note, acct: w.acct, st: S.visits[key] || '' });
     }
     return out.sort((a, b) => a.h - b.h || a.d.id.localeCompare(b.d.id));
   }
@@ -43,7 +43,7 @@
   const longDay = (k) => { const x = fmtDay(k); return x[0].toUpperCase() + x.slice(1); };
   const edtDocId = () => (ME === 'acc' ? ui.edtDoc : ME);
   function who(d, k, sl) {
-    if (sl.appt) return { name: sl.appt.patient, motif: sl.appt.motif, online: !sl.appt.manual };
+    if (sl.appt) return { name: sl.appt.patient, motif: sl.appt.motif, online: !sl.appt.manual, newp: sl.appt.newp, note: sl.appt.note, acct: sl.appt.account && sl.appt.account !== sl.appt.patient ? sl.appt.account : '' };
     const r = seeded(d.id + k + sl.t + 'p'); const L = d.id === 'kh' ? KIDS : NAMES;
     return { name: L[r % L.length], motif: MOTIFS[d.id][r % MOTIFS[d.id].length], online: false };
   }
@@ -72,10 +72,11 @@
         <em class="mode ${next.mode === 'visio' ? 'v' : ''}">${next.mode === 'visio' ? 'En visio' : 'Au cabinet · ' + next.d.room}${ME === 'acc' ? ' · ' + next.d.short : ''}</em>
         ${next.st ? `<em class="stt">${ST[next.st]}</em>` : ''}</div></div>
         <div class="npa">${actBtn(next)}<button type="button" class="qb ghost" data-visit="${next.key}" data-to="done">Marquer absent / reporter</button></div>
-        <p class="expl">${next.online ? 'Rendez-vous pris en ligne par le patient. ' : ''}Le dossier et les dernières ordonnances s'ouvrent avec la consultation.</p>`;
+        ${next.note ? `<q class="gq">Note du patient : ${esc(next.note)}</q>` : ''}
+        <p class="expl">${next.newp ? '<b>Nouveau patient.</b> ' : ''}${next.acct ? 'Rendez-vous pris par ' + esc(next.acct) + '. ' : ''}${next.online ? 'Rendez-vous pris en ligne par le patient. ' : ''}Le dossier et les dernières ordonnances s'ouvrent avec la consultation.</p>`;
     }
     $('dayList').innerHTML = v.length ? v.map((x) => `<div class="drow ${x.st === 'done' ? 'off' : ''} ${x === next ? 'cur' : ''}"><time>${x.t}</time>
-      <div class="dtx"><b>${esc(x.name)}${x.online ? '<span class="prio">en ligne</span>' : ''}</b><span>${esc(x.motif)} · ${x.mode === 'visio' ? 'visio' : 'cabinet'}${ME === 'acc' ? ' · ' + x.d.short : ''}</span></div>${actBtn(x)}<button type="button" class="more" data-slot="${x.key}" aria-label="Modifier le rendez-vous de ${esc(x.t)}">Modifier</button></div>`).join('')
+      <div class="dtx"><b>${esc(x.name)}${x.online ? '<span class="prio">en ligne</span>' : ''}${x.newp ? '<span class="prio hi">nouveau patient</span>' : ''}</b><span>${esc(x.motif)} · ${x.mode === 'visio' ? 'visio' : 'cabinet'}${ME === 'acc' ? ' · ' + x.d.short : ''}</span></div>${actBtn(x)}<button type="button" class="more" data-slot="${x.key}" aria-label="Modifier le rendez-vous de ${esc(x.t)}">Modifier</button></div>`).join('')
       : '<div class="empty">Pas de consultation prévue ce jour-là.</div>';
   }
 

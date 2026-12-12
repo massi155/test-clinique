@@ -13,7 +13,7 @@
 <header class="top">
   <div class="wrap">
     <a class="logo" href="#accueil"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#1550c9"/><path d="M15 8v14M8 15h14" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>Clinique Lumen</a>
-    <nav aria-label="Navigation principale"><a href="#rdv">Prendre rendez-vous</a><a href="#visio">Un souci de santé</a><a href="#suivi">Mes rendez-vous</a><a href="#suivi-msg">Messages</a></nav>
+    <nav aria-label="Navigation principale"><a href="#rdv">Prendre rendez-vous</a><a href="#visio">Un souci de santé</a><a href="#suivi">Mes rendez-vous</a><a href="#suivi-msg">Messages</a><a href="#espace">Documents</a></nav>
     <a class="btn ghost staff" href="dashboard.html">Espace médecins</a>
     <div class="me"><span>CL</span><b>Camille L.</b></div>
   </div>
@@ -33,6 +33,12 @@
   </section>
 
   <section class="wrap block" id="rdv">
+    <div class="search">
+      <label class="sr" for="q">Rechercher</label>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Nom du médecin, spécialité, besoin (ex. : vaccin, acné)…" autocomplete="off">
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Filtres"></div>
     <div class="step"><span class="num">1</span><h2>Pour quel besoin&nbsp;?</h2></div>
     <div class="needs" id="needs"></div>
     <div class="modebar"><span>Je préfère&nbsp;:</span><div class="seg3" id="modes"></div></div>
@@ -77,6 +83,20 @@
       <div class="msgs" id="msgs" aria-live="polite"></div>
       <div class="quick light" id="msgQuick"></div>
       <form class="send" id="send"><label class="sr" for="msg">Votre message</label><input id="msg" type="text" placeholder="Écrire au médecin…" autocomplete="off"><button class="btn primary" type="submit">Envoyer</button></form>
+    </div>
+  </section>
+  <section class="wrap block twocol" id="espace">
+    <div class="card">
+      <h2>Mes documents</h2>
+      <p class="hint">Ordonnances, résultats et comptes rendus, partagés avec vos médecins de la clinique.</p>
+      <div id="docList"></div>
+      <label class="btn ghost upl">+ Ajouter un document<input type="file" id="upload" hidden></label>
+    </div>
+    <div class="card">
+      <h2>Mes proches</h2>
+      <p class="hint">Prenez rendez-vous pour vos enfants ou vos parents depuis votre compte.</p>
+      <div id="relList"></div>
+      <form class="send" id="addRel"><label class="sr" for="relName">Prénom et nom du proche</label><input id="relName" type="text" placeholder="Prénom et nom du proche" autocomplete="off"><button class="btn primary" type="submit">Ajouter</button></form>
     </div>
   </section>
 </main>
