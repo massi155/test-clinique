@@ -3,65 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clinique Lumen – Prendre rendez-vous</title>
+<title>Clinique Lumen – Espace patient</title>
 <meta name="claude:search" content="Site de démonstration d'une clinique médicale : prise de rendez-vous selon le planning des médecins, visio à la demande et messagerie patient-médecin. Un dashboard en style glassmorphism montre des agents IA qui organisent les rendez-vous. Comparable à une plateforme de réservation médicale en ligne.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-<header class="top"><div class="wrap">
-  <a class="logo" href="index.html"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#1550c9"/><path d="M15 8v14M8 15h14" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>Clinique Lumen</a>
-  <nav><a class="on" href="#medecins">Trouver un médecin</a><a href="#mes-rdv">Mes rendez-vous</a><a href="#messages">Messagerie</a></nav>
-  <a class="btn ghost" href="dashboard.html">Espace clinique</a>
-  <div class="me"><span>CL</span>Camille L.</div>
-</div></header>
-
-<section class="hero"><div class="wrap">
-  <div class="l">
-    <h1>Vos médecins de la clinique, au cabinet ou en visio.</h1>
-    <p>Réservez selon le planning réel de chaque médecin, échangez avec eux par messagerie et consultez en vidéo quand vous en avez besoin.</p>
-    <form class="search" id="search">
-      <label>Spécialité ou médecin<input id="q" type="text" placeholder="Ex. pédiatre, Dr Benali…"></label>
-      <label>Type de consultation<select id="mode"><option value="all">Cabinet ou visio</option><option value="cabinet">Cabinet</option><option value="visio">Visio</option></select></label>
-      <button class="btn primary" type="submit">Rechercher</button>
-    </form>
-    <div class="how">
-      <div><b>1. Un créneau réel</b>Les disponibilités viennent du planning de chaque médecin.</div>
-      <div><b>2. Cabinet ou visio</b>Vous choisissez le mode de consultation au moment de réserver.</div>
-      <div><b>3. Zéro oubli</b>Confirmation et rappel SMS envoyés par l'assistant de la clinique.</div>
-    </div>
+<body class="pt">
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#accueil"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#1550c9"/><path d="M15 8v14M8 15h14" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>Clinique Lumen</a>
+    <nav aria-label="Navigation principale"><a href="#rdv">Prendre rendez-vous</a><a href="#visio">Visio immédiate</a><a href="#suivi">Mes rendez-vous</a><a href="#suivi-msg">Messages</a></nav>
+    <a class="btn ghost staff" href="dashboard.html">Espace médecins</a>
+    <div class="me"><span>CL</span><b>Camille L.</b></div>
   </div>
-  <form class="ondemand" id="ondemand">
-    <div class="live"><span class="dot"></span>Visio à la demande · en ligne</div>
-    <div class="big">Un médecin en vidéo, maintenant.</div>
-    <div style="display:flex;align-items:center;gap:12px"><div class="stack" id="online"></div><div id="wait" style="font-size:14px;line-height:1.4;color:#e3fbf7"></div></div>
-    <label class="sr" for="reason">Motif de la visio</label>
-    <textarea id="reason" placeholder="Décrivez votre motif en une phrase (ex. fièvre de mon enfant depuis hier)"></textarea>
-    <button class="go" type="submit"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3z"/></svg>Lancer une visio maintenant</button>
-    <small>L'agent IA d'accueil analyse votre motif et vous oriente vers le médecin libre le plus adapté.</small>
-  </form>
-</div></section>
+</header>
 
-<main class="wrap grid">
-  <section class="list" id="medecins">
-    <div class="head"><h2>Prendre rendez-vous</h2><span id="range"></span></div>
-    <div class="filters" id="filters"></div>
-    <div id="docs" style="display:flex;flex-direction:column;gap:18px"></div>
+<main id="accueil">
+  <section class="welcome">
+    <div class="wrap">
+      <h1>Bonjour Camille, que souhaitez-vous faire&nbsp;?</h1>
+      <div class="tiles">
+        <a class="tile" href="#rdv"><i class="ti blue"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M12 14v4M10 16h4"/></svg></i><b>Prendre rendez-vous</b><span>Au cabinet ou en visio, avec le médecin de votre choix</span></a>
+        <a class="tile teal" href="#visio"><i class="ti"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg></i><b>Voir un médecin maintenant</b><span id="tileWait">En visio, sans rendez-vous</span></a>
+        <a class="tile" href="#suivi"><i class="ti blue"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6A8 8 0 1 1 21 12z"/></svg></i><b>Mes rendez-vous et messages</b><span id="tileSuivi">Suivi, ordonnances, questions au médecin</span></a>
+      </div>
+      <div id="nextCard"></div>
+    </div>
   </section>
-  <aside class="side">
-    <section class="card" id="booking"></section>
-    <section class="card" id="mes-rdv"><h2>Mes rendez-vous</h2><div id="appts"></div></section>
-    <section class="card" id="messages">
-      <div class="head"><h2>Messagerie</h2><span>Dr Sarah Benali</span></div>
+
+  <section class="wrap block" id="rdv">
+    <div class="step"><span class="num">1</span><h2>Pour quel besoin&nbsp;?</h2></div>
+    <div class="needs" id="needs"></div>
+    <div class="modebar"><span>Je préfère&nbsp;:</span><div class="seg3" id="modes"></div></div>
+    <div class="step"><span class="num">2</span><h2>Choisissez un médecin et une heure</h2></div>
+    <p class="hint" id="range"></p>
+    <div id="docs" class="docs"></div>
+  </section>
+
+  <section class="wrap block" id="visio">
+    <form class="ondemand" id="ondemand">
+      <div class="live"><span class="dot" aria-hidden="true"></span>Visio à la demande · <span id="wait"></span></div>
+      <h2 class="big">Parlez à un médecin dans quelques minutes</h2>
+      <p class="od-p">Dites-nous en une phrase ce qui ne va pas. Un assistant oriente votre demande vers le bon médecin.</p>
+      <div class="quick" id="quick"></div>
+      <label class="sr" for="reason">Votre motif</label>
+      <textarea id="reason" placeholder="Ex. : mon fils a 39 °C de fièvre depuis ce matin"></textarea>
+      <button class="go" type="submit"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg>Lancer la visio</button>
+      <small>En cas d'urgence vitale, appelez le 15 ou le 112.</small>
+    </form>
+  </section>
+
+  <section class="wrap block twocol" id="suivi">
+    <div class="card">
+      <h2>Mes rendez-vous</h2>
+      <div id="appts"></div>
+    </div>
+    <div class="card" id="suivi-msg">
+      <h2>Messages avec Dr Sarah Benali</h2>
       <div class="msgs" id="msgs" aria-live="polite"></div>
-      <form class="send" id="send"><label class="sr" for="msg">Votre message</label><input id="msg" type="text" placeholder="Écrire au Dr Benali…" autocomplete="off"><button class="btn primary" type="submit">Envoyer</button></form>
-    </section>
-  </aside>
+      <div class="quick light" id="msgQuick"></div>
+      <form class="send" id="send"><label class="sr" for="msg">Votre message</label><input id="msg" type="text" placeholder="Écrire au médecin…" autocomplete="off"><button class="btn primary" type="submit">Envoyer</button></form>
+    </div>
+  </section>
 </main>
 
-<footer class="foot"><div class="wrap"><span>Site de démonstration · médecins, créneaux et messages fictifs · « Clinique Lumen » est un nom provisoire</span><button type="button" id="reset">Réinitialiser la démo</button></div></footer>
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheetBox"></div>
+</div>
 
+<nav class="tabbar" aria-label="Navigation rapide">
+  <a href="#accueil"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+  <a href="#rdv"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>RDV</a>
+  <a href="#visio" class="tv"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg>Visio</a>
+  <a href="#suivi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6A8 8 0 1 1 21 12z"/></svg>Suivi</a>
+</nav>
+
+<footer class="foot"><div class="wrap"><span>Site de démonstration · données fictives · aucune donnée envoyée.</span><span><a href="dashboard.html" style="color:#dbe4f5">Espace médecins</a> · <button type="button" id="reset">Réinitialiser la démo</button></span></div></footer>
 <script src="js/data.js"></script>
 <script src="js/patient.js"></script>
 </body>
