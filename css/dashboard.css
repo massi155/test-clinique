@@ -77,3 +77,35 @@ table.bk{width:100%;border-collapse:collapse;font-size:14px}
 .bk td{padding:10px;border-bottom:1px solid rgba(255,255,255,.08)}
 .foot{font-size:13px;color:#8fa2c8}.foot button{background:none;border:1px solid rgba(255,255,255,.25);color:#dbe4f5;border-radius:8px;padding:6px 10px;margin-left:8px}
 @media(max-width:600px){.bk thead{display:none}.bk tr{display:grid;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}.bk td{border:0;padding:2px 0}}
+
+/* ===== Vue « Ma journée » (médecin) ===== */
+.who-am-i{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:#a9bbe0}
+.who-am-i select{min-height:46px;border-radius:14px;padding:0 14px;font-size:15px;font-weight:700;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3)}
+.who-am-i option{color:#0b2a6b}
+.day2{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:20px;align-items:start}
+.nextp{display:flex;flex-direction:column;gap:16px;border-color:rgba(127,240,217,.45)}
+.np{display:flex;gap:16px;align-items:center}
+.np>div:last-child{display:flex;flex-direction:column;gap:4px}
+.np b{font-size:24px;line-height:1.15}.np span{font-size:16px;color:#d4def5}
+.av.big,.np .av{width:64px;height:64px;flex:none;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+.mode{font-style:normal;font-size:13px;font-weight:800;color:#bcd3ff}.mode.v{color:#7ff0d9}
+.stt{font-style:normal;font-size:12px;font-weight:800;color:#ffd27a}.stt.done{color:#7ff0d9}
+.npa{display:flex;flex-wrap:wrap;gap:10px}.npa .qb{flex:1 1 180px;min-height:52px;font-size:16px}
+.expl{margin:0 0 12px;font-size:14px;color:#a9bbe0;line-height:1.45}.nextp .expl{margin:0}
+.dlist{display:flex;flex-direction:column;gap:6px;max-height:430px;overflow-y:auto;padding-right:4px}
+.drow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid transparent}
+.drow.cur{border-color:rgba(127,240,217,.55);background:rgba(20,184,159,.12)}
+.drow.off{opacity:.5}
+.drow time{width:46px;flex:none;font-weight:800;font-size:15px}
+.dtx{flex:1;display:flex;flex-direction:column}.dtx b{font-size:15px}.dtx span{font-size:13px;color:#c3d0ec}
+.drow .qb{min-height:40px;font-size:13px;padding:0 12px}
+.qb.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+.qb.teal{background:#14b89f;border-color:#14b89f;color:#fff}
+.gbtn.small{min-height:42px;margin-top:4px;width:100%}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#ff7a8a;color:#fff;font-size:12px;text-align:center;margin-left:6px}
+.badge:empty{display:none}
+.empty.big{font-size:18px;color:#7ff0d9;padding:20px 0}
+.sh .wbtn{min-height:42px}
+@media(max-width:600px){.drow{flex-wrap:wrap}.drow .dtx{flex:1 1 0}.drow .qb,.drow .stt{flex:1 1 100%;margin-left:58px}
+.side-nav{flex-direction:row;overflow-x:auto;padding:10px;gap:4px;align-items:center}.side-nav .brand{padding:0 8px 0 4px;white-space:nowrap}.side-nav a{white-space:nowrap;padding:10px;flex:none}.side-nav .brand{flex:none}.side-nav{flex-basis:100%}.side-nav .note{display:none}.shell{padding:12px}}
+.log div div{display:block}
