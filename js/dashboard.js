@@ -2,11 +2,17 @@
   const $ = (id) => document.getElementById(id);
   let S = load();
   const ui = { day: null, lastLog: '' };
+  const ME_KEY = 'clinique-demo-me';
+  let ME = 'sb'; try { ME = localStorage.getItem(ME_KEY) || 'sb'; } catch (e) {}
+  const NAMES = ['M. Durand', 'Mme Petit', 'Lucas M., 6 ans', 'Mme Roux', 'M. Garcia', 'Emma L.', 'M. Bernard', 'Mme Fontaine', 'Hugo P.', 'Mme Leroy', 'M. Morel', 'Chloé A.', 'M. Lambert', 'Mme Girard', 'Nathan B.', 'Mme Chevalier'];
+  const KIDS = ['Lucas M., 6 ans', 'Inès T., 3 ans', 'Adam K., 9 ans', 'Jade R., 18 mois', 'Noah P., 5 ans', 'Léna B., 11 ans', 'Sacha D., 2 ans', 'Rose F., 7 ans'];
+  const MOTIFS = { sb: ['Suivi', 'Douleur au dos', 'Renouvellement', 'Certificat sport', 'Bilan sanguin'], ml: ['Contrôle tension', 'ECG', 'Palpitations'], im: ['Grain de beauté', 'Eczéma', 'Acné'], kh: ['Vaccin', 'Fièvre', 'Bilan de croissance'], an: ['Suivi de grossesse', 'Frottis', 'Contraception'] };
+  const ST = { arrived: 'En salle d\'attente', incall: 'En consultation', done: 'Terminé' };
   const AG = [
-    { id: 'plan', name: 'Agent Planification', tint: 'rgba(61,123,255,.55)', unit: 'RDV placés', role: 'Place chaque demande dans le planning du bon médecin et comble les annulations.' },
-    { id: 'acc', name: 'Agent Accueil & triage', tint: 'rgba(20,184,159,.6)', unit: 'demandes triées', role: "Qualifie le motif, évalue l'urgence et oriente vers cabinet ou visio." },
-    { id: 'rap', name: 'Agent Rappels', tint: 'rgba(255,170,60,.55)', unit: 'messages envoyés', role: 'Envoie confirmations et rappels SMS, relance les documents manquants.' },
-    { id: 'vis', name: 'Agent Visio à la demande', tint: 'rgba(122,77,255,.6)', unit: 'visios lancées', role: "Gère la file d'attente et propose le premier médecin libre et adapté." }
+    { id: 'plan', name: 'Assistant Planification', tint: 'rgba(61,123,255,.55)', unit: 'RDV placés', role: 'Range chaque rendez-vous chez le bon médecin et remplit les créneaux annulés.' },
+    { id: 'acc', name: 'Assistant Accueil', tint: 'rgba(20,184,159,.6)', unit: 'demandes triées', role: "Lit le motif du patient, repère les urgences et choisit la bonne spécialité." },
+    { id: 'rap', name: 'Assistant Rappels', tint: 'rgba(255,170,60,.55)', unit: 'messages envoyés', role: 'Envoie les confirmations et les rappels SMS la veille du rendez-vous.' },
+    { id: 'vis', name: 'Assistant Visio', tint: 'rgba(122,77,255,.6)', unit: 'visios lancées', role: "Gère la salle d'attente visio et propose le médecin libre le plus adapté." }
   ];
   const AGENT_OF = { Planification: 'plan', Accueil: 'acc', Rappels: 'rap', Visio: 'vis' };
   const COLORS = { Planification: '#9cbcff', Accueil: '#7ff0d9', Rappels: '#ffd27a', Visio: '#c7b3ff', Système: '#d4def5' };
@@ -21,21 +27,69 @@
     return { total, used, online, rate: total ? Math.round(used / total * 100) : 0 };
   }
 
+  function visits() {
+    const date = planDays()[0]; const k = dayKey(date); const out = [];
+    const docs = ME === 'acc' ? DOCTORS : [docById(ME)];
+    if (!S.visits) S.visits = {};
+    for (const d of docs) for (const sl of daySlots(S, d, date)) {
+      if (!sl.appt && !sl.taken) continue;
+      const r = seeded(d.id + k + sl.t + 'p'); const key = d.id + '|' + k + '|' + sl.t;
+      out.push({ key, d, t: sl.t, h: sl.h, mode: sl.mode, online: !!sl.appt, appt: sl.appt,
+        name: sl.appt ? sl.appt.patient : (d.id === 'kh' ? KIDS : NAMES)[r % (d.id === 'kh' ? KIDS : NAMES).length],
+        motif: sl.appt ? sl.appt.motif : MOTIFS[d.id][r % MOTIFS[d.id].length], st: S.visits[key] || '' });
+    }
+    return out.sort((a, b) => a.h - b.h || a.d.id.localeCompare(b.d.id));
+  }
+
+  function actBtn(v) {
+    if (v.st === 'done') return '<span class="stt done">Terminé</span>';
+    if (v.st === 'incall') return `<button type="button" class="qb" data-visit="${v.key}" data-to="done">Terminer</button>`;
+    if (v.mode === 'visio') return `<button type="button" class="qb teal" data-visit="${v.key}" data-to="incall">Démarrer la visio</button>`;
+    if (v.st === 'arrived') return `<button type="button" class="qb" data-visit="${v.key}" data-to="incall">Appeler le patient</button>`;
+    return `<button type="button" class="qb ghost" data-visit="${v.key}" data-to="arrived">Patient arrivé</button>`;
+  }
+
+  function renderDay() {
+    const v = visits(); const date = planDays()[0];
+    const isToday = dayKey(date) === dayKey(new Date());
+    const left = v.filter((x) => x.st !== 'done');
+    const next = left.find((x) => x.st === 'incall') || left[0];
+    const doc = ME === 'acc' ? null : docById(ME);
+    $('dayTitle').textContent = (ME === 'acc' ? 'Tous les patients' : 'Mes patients') + (isToday ? " aujourd'hui" : ' · ' + fmtDay(dayKey(date)));
+    $('dayCount').textContent = left.length + ' à voir · ' + (v.length - left.length) + ' terminé' + (v.length - left.length > 1 ? 's' : '');
+    if (!next) $('nextp').innerHTML = '<div class="sh"><h2>Prochain patient</h2></div><div class="empty big">Journée terminée, bravo !</div>';
+    else {
+      const ini = next.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+      $('nextp').innerHTML = `<div class="sh"><h2>${next.st === 'incall' ? 'Patient en cours' : 'Prochain patient'}</h2><span>${isToday ? '' : 'Prochaine journée de consultation'}</span></div>
+        <div class="np"><div class="av big">${esc(ini)}</div><div><b>${esc(next.name)}</b><span>${next.t} · ${esc(next.motif)}</span>
+        <em class="mode ${next.mode === 'visio' ? 'v' : ''}">${next.mode === 'visio' ? 'En visio' : 'Au cabinet · ' + next.d.room}${ME === 'acc' ? ' · ' + next.d.short : ''}</em>
+        ${next.st ? `<em class="stt">${ST[next.st]}</em>` : ''}</div></div>
+        <div class="npa">${actBtn(next)}<button type="button" class="qb ghost" data-visit="${next.key}" data-to="done">Marquer absent / reporter</button></div>
+        <p class="expl">${next.online ? 'Rendez-vous pris en ligne par le patient. ' : ''}Le dossier et les dernières ordonnances s'ouvrent avec la consultation.</p>`;
+    }
+    $('dayList').innerHTML = v.length ? v.map((x) => `<div class="drow ${x.st === 'done' ? 'off' : ''} ${x === next ? 'cur' : ''}"><time>${x.t}</time>
+      <div class="dtx"><b>${esc(x.name)}${x.online ? '<span class="prio">en ligne</span>' : ''}</b><span>${esc(x.motif)} · ${x.mode === 'visio' ? 'visio' : 'cabinet'}${ME === 'acc' ? ' · ' + x.d.short : ''}</span></div>${actBtn(x)}</div>`).join('')
+      : '<div class="empty">Pas de consultation prévue ce jour-là.</div>';
+  }
+
   function renderHead() {
     const st = stats(); const waiting = S.queue.filter((q) => q.status === 'waiting').length;
     const d = new Date();
     $('today').textContent = DAYS_LONG[d.getDay()][0].toUpperCase() + DAYS_LONG[d.getDay()].slice(1) + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' · ' + nowTime();
-    $('headline').textContent = `Les agents IA ont organisé ${st.used} rendez-vous pour ${fmtDay(dayKey(planDays()[0]))}, ${waiting} patient${waiting > 1 ? 's' : ''} attend${waiting > 1 ? 'ent' : ''} une visio.`;
+    const who = ME === 'acc' ? 'Bonjour l\'équipe d\'accueil' : 'Bonjour ' + docById(ME).name;
+    const mineLeft = visits().filter((x) => x.st !== 'done').length;
+    $('headline').textContent = `${who} : ${mineLeft} patient${mineLeft > 1 ? 's' : ''} à voir, ${waiting} demande${waiting > 1 ? 's' : ''} de visio en attente.`;
+    $('navQ').textContent = waiting || '';
     const incall = S.queue.filter((q) => q.status === 'incall').length;
     const avg = waiting ? Math.round(S.queue.filter((q) => q.status === 'waiting').reduce((a, q) => a + (Date.now() - q.since), 0) / waiting / 60000) : 0;
     const K = [
-      ['RDV planifiés', st.used, st.online + ' pris en ligne aujourd\'hui'],
+      ['Rendez-vous du jour', st.used, st.online + ' pris en ligne'],
       ['Visios en cours', incall, DOCTORS.filter((x) => x.visio).length + ' médecins consultent en visio'],
-      ["File d'attente visio", waiting, waiting ? 'attente moyenne ' + avg + ' min' : 'aucune attente'],
-      ['Taux de remplissage', st.rate + ' %', (st.total - st.used) + ' créneaux libres']
+      ["Patients en attente visio", waiting, waiting ? 'attente moyenne ' + avg + ' min' : 'personne n\'attend'],
+      ['Agenda rempli à', st.rate + ' %', (st.total - st.used) + ' créneaux encore libres']
     ];
     $('kpis').innerHTML = K.map(([l, v, dd]) => `<div class="glass kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${dd}</div></div>`).join('');
-    $('nbActive').textContent = AG.filter((a) => on(a.id)).length + ' agents actifs';
+    $('nbActive').textContent = AG.filter((a) => on(a.id)).length + ' assistants actifs';
   }
 
   function renderAgents() {
@@ -44,7 +98,7 @@
       const act = on(a.id);
       return `<article class="glass agent ${act ? '' : 'paused'}">
         <div class="row"><div class="ic" style="background:${a.tint}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="4"/><path d="M12 3v4M9 13h.01M15 13h.01M9.5 16.5h5"/></svg></div>
-        <div><div class="nm">${a.name}</div><div class="st" style="color:${act ? '#7ff0d9' : '#ffd27a'}">${act ? '● Actif' : 'En pause'}</div></div>
+        <div><div class="nm">${a.name}</div><div class="st" style="color:${act ? '#7ff0d9' : '#ffd27a'}">${act ? '● En marche' : 'En pause'}</div></div>
         <button type="button" class="sw" role="switch" aria-checked="${act}" aria-label="${a.name}" data-agent="${a.id}"></button></div>
         <div class="role">${a.role}</div>
         <div class="n"><b>${S.stats[a.id]}</b> ${a.unit}</div>
@@ -74,19 +128,20 @@
 
   function renderQueue() {
     const list = S.queue.filter((q) => q.status !== 'done');
-    if (!list.length) { $('queue').innerHTML = '<div class="empty">Aucun patient en attente.</div>'; return; }
+    if (!list.length) { $('queue').innerHTML = '<div class="empty">Personne n\'attend en visio pour le moment.</div>'; return; }
     $('queue').innerHTML = list.map((q) => {
       const ini = q.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
       const wait = Math.max(1, Math.round((Date.now() - q.since) / 60000));
       const sug = q.sug ? docById(q.sug) : null;
       let btn = '';
-      if (q.status === 'waiting') btn = sug ? `<button type="button" class="qb" data-assign="${q.id}">Valider : ${esc(sug.short)}</button>` : '<span class="empty">Analyse IA…</span>';
+      const target = sug || (ME !== 'acc' && docById(ME).visio ? docById(ME) : doctorFreeNow(S));
+      if (q.status === 'waiting') btn = target ? `<button type="button" class="qb" data-assign="${q.id}" data-doc="${target.id}">${ME === target.id ? 'Je le prends' : 'Confier à ' + esc(target.short)}</button>` : '<span class="empty">Aucun médecin libre</span>';
       else if (q.status === 'assigned') btn = `<button type="button" class="qb done" disabled>Connexion…</button>`;
       else btn = `<button type="button" class="qb done" disabled>En visio · ${esc(docById(q.doc).short)}</button>`;
       return `<div class="q"><div class="av">${esc(ini)}</div><div class="tx">
         <b>${esc(q.name)}${q.prio ? `<span class="prio ${q.hi ? 'hi' : ''}">${esc(q.prio)}</span>` : ''}${q.me ? '<span class="prio">en ligne</span>' : ''}</b>
         <span>${esc(q.reason)} · attend depuis ${wait} min</span>
-        ${sug && q.status === 'waiting' ? `<em>IA suggère : ${esc(sug.name)} (${esc(sug.spe.toLowerCase())})</em>` : ''}</div>${btn}</div>`;
+        ${sug && q.status === 'waiting' ? `<em>Conseil de l'assistant : ${esc(sug.name)} (${esc(sug.spe.toLowerCase())})</em>` : ''}</div>${btn}</div>`;
     }).join('');
   }
 
@@ -102,7 +157,7 @@
     $('booked').innerHTML = `<table class="bk"><thead><tr><th>Patient</th><th>Médecin</th><th>Date</th><th>Mode</th><th>Motif</th></tr></thead><tbody>${list.map((a) => `<tr><td>${esc(a.patient)}</td><td>${esc(docById(a.doc).short)}</td><td>${esc(fmtDay(a.day))} · ${esc(a.time)}</td><td>${a.mode === 'visio' ? 'Visio' : 'Cabinet'}</td><td>${esc(a.motif)}</td></tr>`).join('')}</tbody></table>`;
   }
 
-  function all() { S = load(); renderHead(); renderAgents(); renderPlan(); renderQueue(); renderLog(); renderBooked(); }
+  function all() { S = load(); renderDay(); renderHead(); renderAgents(); renderPlan(); renderQueue(); renderLog(); renderBooked(); }
 
   /* ------- Boucle des agents (simulés dans le navigateur) ------- */
   let tick = 0;
@@ -138,9 +193,16 @@
       S = load(); const id = b.dataset.agent; S.agentsOff[id] = !S.agentsOff[id];
       addLog(S, 'Système', `${AG.find((a) => a.id === id).name} ${S.agentsOff[id] ? 'mis en pause' : 'réactivé'} par l'équipe.`); save(S);
     } else if (b.dataset.day) { ui.day = b.dataset.day; renderPlan(); }
+    else if (b.dataset.visit) {
+      S = load(); if (!S.visits) S.visits = {}; S.visits[b.dataset.visit] = b.dataset.to;
+      const [did, , t] = b.dataset.visit.split('|');
+      if (b.dataset.to === 'done') { S.stats.rap++; addLog(S, 'Rappels', `Consultation de ${t} terminée (${docById(did).short}) : compte rendu envoyé au patient.`); }
+      if (b.dataset.to === 'arrived') addLog(S, 'Accueil', `Patient de ${t} arrivé en salle d'attente (${docById(did).short}).`);
+      save(S);
+    }
     else if (b.dataset.assign) {
       S = load(); const q = S.queue.find((x) => x.id === b.dataset.assign); if (!q) return;
-      q.status = 'assigned'; q.doc = q.sug; S.stats.vis++;
+      q.status = 'assigned'; q.doc = b.dataset.doc || q.sug; q.sug = q.sug || q.doc; S.stats.vis++;
       addLog(S, 'Visio', `${q.name} connecté(e) à ${docById(q.doc).short} (validé par l'équipe).`); save(S);
     } else if (b.id === 'newReq') {
       S = load();
@@ -163,10 +225,14 @@
         S.stats.plan += n; S.stats.rap += n;
         addLog(S, 'Planification', n ? `${n} créneaux libres du ${fmtDay(ui.day)} comblés avec la liste d'attente.` : 'Planning déjà optimal, aucun trou à combler.');
         if (n) addLog(S, 'Rappels', `${n} patients prévenus par SMS de leur nouveau créneau.`);
-        save(S); b.disabled = false; b.textContent = "Lancer l'optimisation IA";
+        save(S); b.disabled = false; b.textContent = 'Remplir les créneaux libres';
       }, 1600);
     } else if (b.id === 'reset') reset();
   });
+
+  $('me').innerHTML = DOCTORS.map((d) => `<option value="${d.id}">${d.name} · ${d.spe}</option>`).join('') + '<option value="acc">Accueil / secrétariat</option>';
+  $('me').value = ME;
+  $('me').addEventListener('change', () => { ME = $('me').value; try { localStorage.setItem(ME_KEY, ME); } catch (e) {} all(); });
 
   window.addEventListener('clinique:update', all);
   window.addEventListener('storage', all);
